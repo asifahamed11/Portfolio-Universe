@@ -7133,11 +7133,11 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fahmadai.com?w=600",
-    "ai_attempts": 3,
-    "ai_last_attempt_at": "2026-12-21T03:33:42.349654+00:00",
+    "ai_attempts": 4,
+    "ai_last_attempt_at": "2026-12-22T05:07:39.849273+00:00",
     "ai_last_error": "no-usable-text",
-    "ai_terminal_attempts": 2,
-    "ai_next_retry_at": "2026-12-21T11:33:42.775488+00:00"
+    "ai_terminal_attempts": 3,
+    "ai_next_retry_at": "2026-12-22T21:07:40.145265+00:00"
   },
   {
     "url": "https://ahmadawais.com",
@@ -7931,10 +7931,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fakshaysarode.com?w=600",
-    "ai_attempts": 7,
-    "ai_last_attempt_at": "2026-12-16T10:50:36.658771+00:00",
+    "ai_attempts": 8,
+    "ai_last_attempt_at": "2026-12-22T05:08:15.573840+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T18:51:12.792224+00:00"
+    "ai_next_retry_at": "2026-12-29T05:08:51.600007+00:00"
   },
   {
     "url": "https://alamy.vercel.app",
@@ -8166,10 +8166,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Falihaiderdev.netlify.app?w=600",
-    "ai_attempts": 9,
-    "ai_last_attempt_at": "2026-12-14T11:59:34.211502+00:00",
+    "ai_attempts": 10,
+    "ai_last_attempt_at": "2026-12-22T05:09:03.541267+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T12:00:22.141012+00:00"
+    "ai_next_retry_at": "2026-12-29T05:09:39.611014+00:00"
   },
   {
     "url": "https://alihamza-fawn.vercel.app",
@@ -18380,10 +18380,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fdhrv.pw?w=600",
-    "ai_attempts": 4,
-    "ai_last_attempt_at": "2026-12-21T03:34:14.859540+00:00",
+    "ai_attempts": 5,
+    "ai_last_attempt_at": "2026-12-22T05:08:15.573610+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T19:34:42.980975+00:00"
+    "ai_next_retry_at": "2026-12-23T13:08:59.648643+00:00"
   },
   {
     "url": "https://dhvanitmonpara.in",
@@ -21658,10 +21658,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Ffunkyscientist.vercel.app?w=600",
-    "ai_attempts": 7,
-    "ai_last_attempt_at": "2026-12-16T10:50:36.659227+00:00",
+    "ai_attempts": 8,
+    "ai_last_attempt_at": "2026-12-22T05:08:15.573866+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T18:51:20.716691+00:00"
+    "ai_next_retry_at": "2026-12-29T05:08:55.560967+00:00"
   },
   {
     "url": "https://furkankapukayaa.github.io",
@@ -31089,10 +31089,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Flenaschaefer.me?w=600",
-    "ai_attempts": 1,
-    "ai_last_attempt_at": "2026-12-21T03:33:42.348635+00:00",
+    "ai_attempts": 2,
+    "ai_last_attempt_at": "2026-12-22T05:07:39.849098+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T05:34:10.848111+00:00"
+    "ai_next_retry_at": "2026-12-22T09:08:11.813098+00:00"
   },
   {
     "url": "https://leoashcraft.com",
@@ -37276,6 +37276,28 @@
     "ai_processed": true
   },
   {
+    "url": "https://myportfolio-six-inky-10.vercel.app",
+    "name": "Sakshi Patel",
+    "role": "",
+    "specialization": "",
+    "summary": "",
+    "tech_stack": [],
+    "projects": [],
+    "social_links": [],
+    "available_for_hire": false,
+    "primary_language": "",
+    "views": 0,
+    "has_blog": false,
+    "is_portfolio": false,
+    "ai_processed": false,
+    "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fmyportfolio-six-inky-10.vercel.app?w=600",
+    "ai_attempts": 1,
+    "ai_last_attempt_at": "2026-12-22T05:07:07.147391+00:00",
+    "ai_last_error": "no-usable-text",
+    "ai_terminal_attempts": 1,
+    "ai_next_retry_at": "2026-12-22T07:07:07.563725+00:00"
+  },
+  {
     "url": "https://myportfoliome.vercel.app",
     "name": "Adebanjo Stephen",
     "role": "Full Stack Developer",
@@ -40837,10 +40859,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fpavan-web-portfolio.vercel.app?w=600",
-    "ai_attempts": 9,
-    "ai_last_attempt_at": "2026-12-14T12:00:22.168304+00:00",
+    "ai_attempts": 10,
+    "ai_last_attempt_at": "2026-12-22T05:09:03.541303+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T12:00:46.362175+00:00"
+    "ai_next_retry_at": "2026-12-29T05:09:31.531363+00:00"
   },
   {
     "url": "https://pavansrivatsav.com",
@@ -45112,10 +45134,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Frakeshportfolio07.netlify.app?w=600",
-    "ai_attempts": 7,
-    "ai_last_attempt_at": "2026-12-16T10:50:36.659283+00:00",
+    "ai_attempts": 8,
+    "ai_last_attempt_at": "2026-12-22T05:09:03.541129+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T18:51:24.653645+00:00"
+    "ai_next_retry_at": "2026-12-29T05:09:35.609983+00:00"
   },
   {
     "url": "https://rakibislam22.github.io",
@@ -47312,6 +47334,27 @@
     "seo_evaluation": "Needs Improvement",
     "portfolio_score": 6,
     "ai_processed": true
+  },
+  {
+    "url": "https://sahil-arora-76.github.io/sahil",
+    "name": "Sahil Arora",
+    "role": "",
+    "specialization": "",
+    "summary": "",
+    "tech_stack": [],
+    "projects": [],
+    "social_links": [],
+    "available_for_hire": false,
+    "primary_language": "",
+    "views": 0,
+    "has_blog": false,
+    "is_portfolio": false,
+    "ai_processed": false,
+    "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fsahil-arora-76.github.io%2Fsahil?w=600",
+    "ai_attempts": 1,
+    "ai_last_attempt_at": "2026-12-22T05:07:07.146848+00:00",
+    "ai_last_error": "provider-output-failed",
+    "ai_next_retry_at": "2026-12-22T07:07:31.460483+00:00"
   },
   {
     "url": "https://sahil-site-chi.vercel.app",
@@ -51376,6 +51419,27 @@
     "ai_processed": true
   },
   {
+    "url": "https://shubhadipbhowmik.in",
+    "name": "Shubhadip Bhowmik",
+    "role": "",
+    "specialization": "",
+    "summary": "",
+    "tech_stack": [],
+    "projects": [],
+    "social_links": [],
+    "available_for_hire": false,
+    "primary_language": "",
+    "views": 0,
+    "has_blog": false,
+    "is_portfolio": false,
+    "ai_processed": false,
+    "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fshubhadipbhowmik.in?w=600",
+    "ai_attempts": 1,
+    "ai_last_attempt_at": "2026-12-22T05:07:07.147599+00:00",
+    "ai_last_error": "provider-output-failed",
+    "ai_next_retry_at": "2026-12-22T07:07:39.817903+00:00"
+  },
+  {
     "url": "https://shubham-404.vercel.app",
     "name": "Shubham404",
     "role": "Full Stack Developer",
@@ -53237,6 +53301,28 @@
     "ai_processed": true
   },
   {
+    "url": "https://subhuitech.xyz",
+    "name": "Subhrajeet Biswas",
+    "role": "",
+    "specialization": "",
+    "summary": "",
+    "tech_stack": [],
+    "projects": [],
+    "social_links": [],
+    "available_for_hire": false,
+    "primary_language": "",
+    "views": 0,
+    "has_blog": false,
+    "is_portfolio": false,
+    "ai_processed": false,
+    "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fsubhuitech.xyz?w=600",
+    "ai_attempts": 1,
+    "ai_last_attempt_at": "2026-12-22T05:07:07.147802+00:00",
+    "ai_last_error": "no-usable-text",
+    "ai_terminal_attempts": 1,
+    "ai_next_retry_at": "2026-12-22T07:07:07.563571+00:00"
+  },
+  {
     "url": "https://subratdwivedi.dev",
     "name": "Subrat Dwivedi",
     "role": "Other",
@@ -53900,6 +53986,27 @@
     "seo_evaluation": "Average",
     "portfolio_score": 8,
     "ai_processed": true
+  },
+  {
+    "url": "https://syed-mohd-alsaf.vercel.app",
+    "name": "Syed Mohd Alsaf",
+    "role": "",
+    "specialization": "",
+    "summary": "",
+    "tech_stack": [],
+    "projects": [],
+    "social_links": [],
+    "available_for_hire": false,
+    "primary_language": "",
+    "views": 0,
+    "has_blog": false,
+    "is_portfolio": false,
+    "ai_processed": false,
+    "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fsyed-mohd-alsaf.vercel.app?w=600",
+    "ai_attempts": 1,
+    "ai_last_attempt_at": "2026-12-22T05:07:07.147977+00:00",
+    "ai_last_error": "provider-output-failed",
+    "ai_next_retry_at": "2026-12-22T07:07:35.543580+00:00"
   },
   {
     "url": "https://syedomer.me",
@@ -55282,11 +55389,11 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Ftuanminh.dev?w=600",
-    "ai_attempts": 1,
-    "ai_last_attempt_at": "2026-12-21T03:33:42.349317+00:00",
+    "ai_attempts": 2,
+    "ai_last_attempt_at": "2026-12-22T05:07:39.849237+00:00",
     "ai_last_error": "no-usable-text",
-    "ai_terminal_attempts": 1,
-    "ai_next_retry_at": "2026-12-21T05:33:42.691460+00:00"
+    "ai_terminal_attempts": 2,
+    "ai_next_retry_at": "2026-12-22T09:07:40.145339+00:00"
   },
   {
     "url": "https://tufail.dev",
@@ -55950,10 +56057,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fuuchen.dev?w=600",
-    "ai_attempts": 3,
-    "ai_last_attempt_at": "2026-12-21T03:33:42.349985+00:00",
+    "ai_attempts": 4,
+    "ai_last_attempt_at": "2026-12-22T05:07:39.849299+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T11:34:06.809847+00:00"
+    "ai_next_retry_at": "2026-12-22T21:08:07.568592+00:00"
   },
   {
     "url": "https://v0idrsh.vercel.app",
@@ -56888,11 +56995,11 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fvignesht.pages.dev?w=600",
-    "ai_attempts": 4,
-    "ai_last_attempt_at": "2026-12-21T03:34:14.859700+00:00",
+    "ai_attempts": 5,
+    "ai_last_attempt_at": "2026-12-22T05:08:15.573771+00:00",
     "ai_last_error": "no-usable-text",
-    "ai_terminal_attempts": 4,
-    "ai_next_retry_at": "2026-12-21T19:34:15.105605+00:00"
+    "ai_terminal_attempts": 5,
+    "ai_next_retry_at": "2026-12-23T13:08:15.743132+00:00"
   },
   {
     "url": "https://vikas-ukani.github.io",
@@ -59978,10 +60085,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fwww.devwajidpro.com?w=600",
-    "ai_attempts": 3,
-    "ai_last_attempt_at": "2026-12-21T03:33:42.350295+00:00",
+    "ai_attempts": 4,
+    "ai_last_attempt_at": "2026-12-22T05:07:39.849323+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T11:34:14.811694+00:00"
+    "ai_next_retry_at": "2026-12-22T21:08:15.544827+00:00"
   },
   {
     "url": "https://www.digital-creative.de",
@@ -63865,10 +63972,10 @@
     "is_portfolio": false,
     "ai_processed": false,
     "screenshot": "https://s0.wp.com/mshots/v1/https%3A%2F%2Fwww.steveodumbe.works?w=600",
-    "ai_attempts": 6,
-    "ai_last_attempt_at": "2026-12-19T03:31:31.362635+00:00",
+    "ai_attempts": 7,
+    "ai_last_attempt_at": "2026-12-22T05:08:15.573811+00:00",
     "ai_last_error": "provider-output-failed",
-    "ai_next_retry_at": "2026-12-21T19:32:07.411792+00:00"
+    "ai_next_retry_at": "2026-12-27T13:09:03.512930+00:00"
   },
   {
     "url": "https://www.sudevmagar.tech",
