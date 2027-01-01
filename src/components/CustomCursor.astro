@@ -178,12 +178,12 @@
     const setMode = (mode: 'default' | 'card' | 'control' | 'like') => {
       if (mode === currentMode) return;
       currentMode = mode;
-      const size = mode === 'card' ? 44 : mode === 'control' ? 48 : mode === 'like' ? 12 : 24;
+      const size = mode === 'card' ? 80 : mode === 'control' ? 48 : mode === 'like' ? 12 : 24;
       cursorMain.style.width = `${size}px`;
       cursorMain.style.height = `${size}px`;
       cursorTextWrapper.style.width = `${size}px`;
       cursorTextWrapper.style.height = `${size}px`;
-      cursorText.textContent = mode === 'card' ? '↗' : '';
+      cursorText.textContent = mode === 'card' ? 'OPEN' : '';
       cursorText.style.opacity = mode === 'card' ? '1' : '0';
       borderLayer.style.background = mode === 'control' ? 'rgba(244,63,94,0.02)' : 'transparent';
       borderLayer.style.boxShadow = mode === 'like'
@@ -196,11 +196,10 @@
       scheduleRender();
     };
 
-    document.addEventListener('pointermove', (event) => {
+    const updatePointer = (event: PointerEvent) => {
       if (!cursorEnabled) return;
       mouseX = event.clientX;
       mouseY = event.clientY;
-      setVisible(true);
 
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) {
@@ -211,8 +210,12 @@
       else if (target?.closest('.portfolio-link')) setMode('card');
       else if (target?.closest('button, a, .filter-btn, .cursor-pointer')) setMode('control');
       else setMode('default');
-      scheduleRender();
-    }, { passive: true });
+      setVisible(true);
+    };
+
+    document.addEventListener('pointermove', updatePointer, { passive: true });
+    // A scroll can move a new target under a stationary pointer.
+    document.addEventListener('pointerover', updatePointer, { passive: true });
 
     document.addEventListener('pointerdown', () => {
       targetScale = 0.8;
