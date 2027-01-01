@@ -42,14 +42,15 @@ import SpecularButton from './SpecularButton.jsx';
         <span><strong>03</strong> Human review</span>
       </div>
 
+      <p id="submissionState" role="status" class="mt-3 text-sm text-cyan-200" hidden></p>
       <form id="submitForm" class="submit-modal__form submit-modal__reveal" aria-describedby="submitReviewNote submitFeedback">
         <div class="submit-modal__field">
-          <label for="portfolioName">Developer name <span>Required</span></label>
+          <label for="portfolioName">Developer name <span>Max 100</span></label>
           <div class="submit-modal__control">
             <span aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
             </span>
-            <input type="text" id="portfolioName" required autocomplete="name" placeholder="e.g. Alex Morgan" />
+            <input type="text" id="portfolioName" maxlength="100" required autocomplete="name" placeholder="e.g. Alex Morgan" />
           </div>
         </div>
 
@@ -59,7 +60,7 @@ import SpecularButton from './SpecularButton.jsx';
             <span aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
             </span>
-            <input type="url" id="portfolioUrl" required inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://portfolio.dev" />
+            <input type="url" id="portfolioUrl" maxlength="2048" required inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://portfolio.dev" />
           </div>
         </div>
 
@@ -292,6 +293,10 @@ import SpecularButton from './SpecularButton.jsx';
     height: 1px;
     min-width: 0.6rem;
     background: linear-gradient(90deg, rgba(103, 232, 249, 0.3), rgba(167, 139, 250, 0.25));
+  }
+
+  #submitModal .submit-modal__form.hidden {
+    display: none;
   }
 
   #submitModal .submit-modal__form {
@@ -758,8 +763,7 @@ import SpecularButton from './SpecularButton.jsx';
 </style>
 
 <script>
-  import { auth } from '../lib/firebase.js';
-  import { submitPortfolio } from '../lib/dbUtils.js';
+  import { currentUser, directoryDb } from '../lib/session.js';
 
   const submitModal = document.getElementById('submitModal') as HTMLElement | null;
   const submitBackdrop = document.getElementById('submitBackdrop') as HTMLElement | null;
@@ -791,9 +795,42 @@ import SpecularButton from './SpecularButton.jsx';
   };
 
   const readCurrentUser = () => {
-    const user = auth.currentUser;
+    const user = currentUser();
     return typeof user?.uid === 'string' && user.uid ? user : null;
   };
+
+  async function showStatus(uid: string, run: number) {
+    const state = document.getElementById('submissionState');
+    if (!state) return;
+    state.hidden = true;
+    try {
+      const result = await (await directoryDb()).fetchSubmissionStatus(uid);
+      if (!result || run !== submissionRun || !isOpen() || currentUser()?.uid !== uid || isSubmitting) return;
+      const retry = Number(result.processedAt) + 86400000;
+      const messages: Record<string, string> = {
+        pending: 'Your submission is waiting for analysis.',
+        queued: 'Your submission is under analysis.',
+        review: 'Your submission is waiting for human review.',
+        accepted: retry > Date.now()
+          ? 'Accepted. You can submit again after ' + new Date(retry).toLocaleString() + '.'
+          : 'Your previous submission was accepted.',
+        duplicate: 'Already listed or queued. You can submit a different URL.',
+        rejected: 'Your previous submission was declined. Check the link before resubmitting.',
+      };
+      state.textContent = messages[result.status] || '';
+      state.hidden = !state.textContent;
+      if (['pending', 'queued', 'review'].includes(result.status)
+          || (result.status === 'accepted' && retry > Date.now())) {
+        submitForm?.classList.add('hidden');
+        closeSubmitBtn?.focus();
+      }
+    } catch {
+      if (run === submissionRun && isOpen()) {
+        state.textContent = 'Previous submission status is unavailable.';
+        state.hidden = false;
+      }
+    }
+  }
 
   (window as any).openSubmitModal = () => {
     if (!readCurrentUser()) {
@@ -823,6 +860,8 @@ import SpecularButton from './SpecularButton.jsx';
     }
     submitForm?.classList.remove('hidden');
     submitForm?.reset();
+    nameInput?.setCustomValidity('');
+    urlInput?.setCustomValidity('');
     if (submitBtn) {
       submitBtn.disabled = isSubmitting;
       submitBtn.classList.toggle('specular-button--loading', isSubmitting);
@@ -832,6 +871,7 @@ import SpecularButton from './SpecularButton.jsx';
     submitForm?.setAttribute('aria-busy', String(isSubmitting));
     if (nameInput) nameInput.disabled = isSubmitting;
     if (urlInput) urlInput.disabled = isSubmitting;
+    void showStatus(readCurrentUser()!.uid, submissionRun);
     requestAnimationFrame(() => nameInput?.focus());
   };
 
@@ -884,6 +924,7 @@ import SpecularButton from './SpecularButton.jsx';
   submitBackdrop?.addEventListener('click', closeModal);
   for (const input of [nameInput, urlInput]) {
     input?.addEventListener('input', () => {
+      input.setCustomValidity('');
       if (submitFeedback && !submitFeedback.classList.contains('hidden')) {
         submitFeedback.textContent = '';
         submitFeedback.classList.add('hidden');
@@ -921,6 +962,14 @@ import SpecularButton from './SpecularButton.jsx';
     }
   });
 
+  window.addEventListener('auth-changed', () => {
+    if (!isOpen()) return;
+    isSubmitting = false;
+    if (closeSubmitBtn) closeSubmitBtn.disabled = false;
+    submitForm?.reset();
+    closeModal();
+  });
+
   submitForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (isSubmitting || !nameInput || !urlInput || !submitBtn) return;
@@ -932,6 +981,16 @@ import SpecularButton from './SpecularButton.jsx';
       return;
     }
 
+    const name = nameInput.value.trim();
+    const url = urlInput.value;
+    if (!name || !/^https?:\/\//i.test(url)) {
+      const field = !name ? nameInput : urlInput;
+      field.setCustomValidity(!name ? 'Enter a developer name.' : 'Enter a public HTTP or HTTPS URL.');
+      field.reportValidity();
+      return;
+    }
+    const state = document.getElementById('submissionState');
+    if (state) state.hidden = true;
     if (submitCopy) submitCopy.textContent = 'Submitting...';
     submitBtn.classList.add('specular-button--loading');
     submitBtn.disabled = true;
@@ -942,14 +1001,18 @@ import SpecularButton from './SpecularButton.jsx';
     if (closeSubmitBtn) closeSubmitBtn.disabled = true;
     submitCard?.focus();
     isSubmitting = true;
-    const currentRun = submissionRun;
+    // Ignore a status read that started before this submission.
+    const currentRun = ++submissionRun;
     let succeeded = false;
 
     try {
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([
-          submitPortfolio(user.uid, nameInput.value, urlInput.value),
+          directoryDb().then(({ submitPortfolio }) => {
+            if (currentRun !== submissionRun || user.uid !== currentUser()?.uid || !isSubmitting) return;
+            return submitPortfolio(user.uid, name, url);
+          }),
           new Promise<never>((_, reject) => {
             timeoutId = setTimeout(() => {
               reject(new DOMException('The submission request timed out.', 'TimeoutError'));
@@ -973,7 +1036,9 @@ import SpecularButton from './SpecularButton.jsx';
       if (currentRun === submissionRun && isOpen()) {
         const message = error instanceof DOMException && error.name === 'TimeoutError'
           ? 'The network is taking too long. Your submission may still finish—please wait before retrying.'
-          : 'We could not submit this portfolio. Check the details and try again.';
+          : (error as {code?: string})?.code === 'permission-denied'
+            ? 'Check for a pending review or wait 24 hours after acceptance before submitting again.'
+            : 'Check the name and public HTTP or HTTPS URL, then try again.';
         if (submitFeedback) {
           submitFeedback.textContent = message;
           submitFeedback.classList.remove('hidden');
@@ -983,6 +1048,7 @@ import SpecularButton from './SpecularButton.jsx';
         }
       }
     } finally {
+      if (currentRun !== submissionRun) return;
       if (submitCopy) submitCopy.textContent = 'Submit for AI Review';
       submitBtn.classList.remove('specular-button--loading');
       submitBtn.removeAttribute('aria-busy');

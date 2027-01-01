@@ -9,11 +9,10 @@ import Shuffle from '../components/Shuffle.jsx';
 import SpecularButton from '../components/SpecularButton.jsx';
 import DotField from '../components/DotField.jsx';
 import '../styles/global.css';
-import { sanitizePortfolio } from '../lib/utils.js';
+import { buildDirectory } from '../lib/directory.js';
+import { PAGE_SIZE } from '../lib/discovery.js';
 
-const portfolios = portfoliosData
-  .map((portfolio, index) => sanitizePortfolio({ ...portfolio, baseLikes: 0 }, index))
-  .filter((portfolio): portfolio is NonNullable<typeof portfolio> => portfolio !== null);
+const portfolios = buildDirectory(portfoliosData);
 const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
 ---
 
@@ -52,10 +51,6 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
       gtag('js', new Date());
       gtag('config', 'G-N4PMFMQQ6Q');
     </script>
-    <!-- U1 fix: removed `.portfolio-wrapper { content-visibility: auto }`.
-         Its implicit paint containment clipped the hover summary tooltip (which is
-         drawn above the card). Off-screen cards are already virtualized in JS by
-         toggling the `hidden` class, so the perf intent is preserved. -->
   </head>
   <body class="bg-[#070b18] text-gray-200 min-h-screen font-sans antialiased selection:bg-rose-500/30">
     <div class="site-background" aria-hidden="true">
@@ -263,7 +258,7 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
           <span class="search-shell__icon" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.8-3.8"/></svg>
           </span>
-          <input type="search" id="searchInput" placeholder="Search creator, role, or technology…" class="search-shell__input" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-controls="portfolioGrid" aria-keyshortcuts="/" />
+          <input type="search" id="searchInput" placeholder="Name, role or tech…" class="search-shell__input" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-controls="portfolioGrid" aria-keyshortcuts="/" />
           <span class="search-shell__shortcut" aria-hidden="true">/</span>
           <button type="button" class="search-shell__clear" data-search-clear aria-label="Clear search" aria-hidden="true" tabindex="-1" hidden>
             <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>
@@ -324,10 +319,10 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
 
           <div class="discovery-menu discovery-menu--sort" data-discovery-menu>
             <select id="sortSelect" class="discovery-menu__native" aria-label="Sort portfolios">
-              <option value="curated" data-description="Our balanced editorial order">Curated</option>
+              <option value="curated" data-description="Review score, detail and views">Curated</option>
               <option value="score" data-description="Highest AI review score">Top rated</option>
-              <option value="likes" data-description="Community favourites first">Most liked</option>
-              <option value="views" data-description="Most explored portfolios">Most viewed</option>
+              <option value="likes" data-description="Daily bookmark totals">Most saved</option>
+              <option value="views" data-description="Signed-in visits, updated daily">Most viewed</option>
             </select>
             <button
               type="button"
@@ -380,7 +375,7 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
     <main id="portfolioMain" class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-24 z-10" tabindex="-1">
       <p id="resultStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true">{portfolios.length} portfolios available.</p>
       <div id="portfolioGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8 items-start" aria-busy="false">
-        {portfolios.slice(0, 40).map((portfolio, index) => (
+        {portfolios.slice(0, PAGE_SIZE).map((portfolio, index) => (
           <div 
             class="portfolio-wrapper" 
             data-index={index}
@@ -399,7 +394,6 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
               role={portfolio.role}
               tech_stack={portfolio.tech_stack}
               available_for_hire={portfolio.available_for_hire}
-              base_likes={portfolio.baseLikes}
               views={portfolio.views || 0}
             />
           </div>
@@ -416,7 +410,6 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
             role="Developer"
             tech_stack={['Stack one', 'Stack two', 'Stack three', 'Stack four']}
             available_for_hire={true}
-            base_likes={0}
             views={0}
           />
         </div>
@@ -432,16 +425,16 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
         <button type="button" class="mt-4 rounded font-medium text-blue-400 hover:text-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400" data-clear-filters>Clear all filters</button>
       </div>
 
-      <!-- Infinite Scroll Trigger / Loader -->
-      <button type="button" id="loadMoreContainer" aria-label="Load more portfolios" class="mt-16 mb-8 w-full justify-center items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded-full" style="display: none;">
-        <span class="flex items-center gap-3 px-6 py-3 bg-gray-900/50 backdrop-blur-md rounded-full border border-gray-800">
-          <svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          <span class="text-sm font-medium text-gray-400">Loading more portfolios...</span>
-        </span>
-      </button>
+      <nav id="directoryPager" aria-label="Portfolio pages" hidden>
+        <button type="button" id="previousPage">← Previous</button>
+        <span id="pageNumber" aria-live="polite"></span>
+        <button type="button" id="nextPage">Next →</button>
+      </nav>
+      <noscript><style>#discoveryDock, .discovery-meta, #authSection, [data-submit-trigger], .bookmark-btn, .expand-tags {display:none !important}</style></noscript>
+      <p class="mt-8 text-center text-sm text-slate-400">
+        <a class="underline underline-offset-4 hover:text-white" href={`${import.meta.env.BASE_URL}directory/1/`}>Browse the full directory</a>
+        <span class="block mt-2">Views count signed-in visits. Public save totals refresh daily.</span>
+      </p>
     </main>
 
     <footer class="border-t border-gray-800/50 bg-gray-950/50 backdrop-blur-sm py-12 text-center text-gray-400">
@@ -989,9 +982,9 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
   .discovery-toggle small {
     display: block;
     margin-bottom: 0.1rem;
-    color: rgba(100, 116, 139, 0.82);
-    font-size: 0.54rem;
-    font-weight: 760;
+    color: #b2c1d9;
+    font-size: 0.68rem;
+    font-weight: 700;
     letter-spacing: 0.115em;
     line-height: 1;
     text-transform: uppercase;
@@ -1340,8 +1333,8 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
     border-radius: 0.52rem;
     background: rgba(255, 255, 255, 0.025);
     color: rgba(100, 116, 139, 0.9);
-    font-size: 0.54rem;
-    font-weight: 760;
+    font-size: 0.68rem;
+    font-weight: 700;
     letter-spacing: 0.07em;
     transition:
       border-color 140ms ease,
@@ -1542,6 +1535,13 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
       display: none;
     }
 
+    header { padding-block: 1.7rem .6rem; }
+    header > .animate-hero-text { margin-top: .3rem; margin-bottom: .85rem; }
+    header h1 { margin-bottom: .35rem; }
+    header .discovery-dock { margin-top: .65rem; }
+    #portfolioMain { padding-top: .6rem; }
+    #roleFilterMenu .discovery-menu__options { max-height: min(57dvh, 25rem); }
+    #roleFilterMenu .discovery-menu__header small { font-size: .64rem; color: #a5f3fc; }
     .discovery-menu__panel[data-mobile='true'] {
       inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom)) 0.75rem !important;
       width: auto !important;
@@ -1591,13 +1591,23 @@ const canonicalUrl = new URL(import.meta.env.BASE_URL, Astro.site);
       display: none;
     }
 
-    .discovery-toolbar {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    .discovery-control__icon, .discovery-toggle__icon { width: 1.4rem; height: 1.4rem; }
+    .discovery-menu__trigger, .discovery-toggle { gap: .2rem; padding-inline: .45rem; }
+    .discovery-control__copy strong, .discovery-toggle strong { font-size: .71rem; }
+    .discovery-control__copy small, .discovery-toggle small { letter-spacing: .05em; }
+    #topNavBar { margin-inline: .5rem; }
+    #topNavBar > div { padding-inline: .6rem; }
+    #scrollToTopBtn > span { font-size: .92rem; gap: .2rem; }
+    #topNavBar .gap-3 { gap: .36rem; }
+    h1 { font-size: clamp(2.36rem, 12vw, 2.7rem); }
 
     .discovery-meta__note {
       max-width: 12rem;
     }
+  }
+
+  @media (max-width: 21.5rem) {
+    .discovery-control__icon, .discovery-toggle__icon { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {

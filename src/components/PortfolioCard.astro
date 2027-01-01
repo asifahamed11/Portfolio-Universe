@@ -10,7 +10,6 @@ interface Props {
   role?: string;
   tech_stack?: string[];
   available_for_hire?: boolean;
-  base_likes?: number;
   views?: number;
 }
 
@@ -22,7 +21,6 @@ const {
   role = '',
   tech_stack = [],
   available_for_hire = false,
-  base_likes = 0,
   views = 0,
 } = Astro.props;
 
@@ -34,7 +32,6 @@ try {
 }
 
 const displayName = name.trim() || domainFallback;
-const safeLikes = Number.isFinite(base_likes) ? Math.max(0, Math.trunc(base_likes)) : 0;
 const safeViews = Number.isFinite(views) ? Math.max(0, Math.trunc(views)) : 0;
 const safeTechStack = Array.isArray(tech_stack)
   ? tech_stack.filter((tech): tech is string => typeof tech === 'string' && tech.trim().length > 0)
@@ -71,7 +68,7 @@ const summaryId = `portfolio-summary-${(summaryHash >>> 0).toString(36)}`;
           <img
             src={screenshotUrl}
             alt={`Screenshot of ${displayName}'s portfolio`}
-            loading="lazy"
+            loading="lazy" width="600" height="375" decoding="async"
             class="portfolio-image w-full h-full object-cover object-top opacity-75 grayscale-[30%] group-hover:grayscale-0 group-focus-within:grayscale-0 group-hover:opacity-100 group-focus-within:opacity-100 group-hover:scale-[1.04] group-focus-within:scale-[1.04] transition-all duration-700 ease-out transform-gpu [backface-visibility:hidden]"
           />
 
@@ -96,7 +93,7 @@ const summaryId = `portfolio-summary-${(summaryHash >>> 0).toString(36)}`;
               <h3 class="portfolio-name text-[1.1rem] font-extrabold text-white/95 tracking-tight line-clamp-1 group-hover:text-transparent group-focus-within:text-transparent group-hover:bg-clip-text group-focus-within:bg-clip-text group-hover:bg-gradient-to-r group-focus-within:bg-gradient-to-r group-hover:from-blue-400 group-focus-within:from-blue-400 group-hover:to-cyan-300 group-focus-within:to-cyan-300 transition-all duration-300">
                 {displayName}
               </h3>
-              <div class="flex items-center gap-1.5 text-gray-400 group-hover:text-gray-300 group-focus-within:text-gray-300 transition-colors shrink-0" title={`${safeViews} views`}>
+              <div class="flex items-center gap-1.5 text-gray-400 group-hover:text-gray-300 group-focus-within:text-gray-300 transition-colors shrink-0" title={`${safeViews} signed-in visits · updated daily`}>
                 <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                 <span class="view-count text-xs font-semibold tracking-wide">{safeViews}</span>
               </div>
@@ -104,6 +101,7 @@ const summaryId = `portfolio-summary-${(summaryHash >>> 0).toString(36)}`;
             <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-white/0 group-hover:text-cyan-400 group-focus-within:text-cyan-400 transition-all transform -translate-x-2 translate-y-2 group-hover:translate-x-0 group-focus-within:translate-x-0 group-hover:translate-y-0 group-focus-within:translate-y-0 duration-300 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
           </div>
 
+          {!role && <span class="mt-1 text-xs text-gray-400">{domainFallback}</span>}
           {role && (
             <div class="role-badge inline-flex items-center gap-2 px-2.5 py-1 mt-1 rounded-md bg-white/[0.03] border border-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-sm w-fit group-hover:bg-white/[0.06] group-focus-within:bg-white/[0.06] group-hover:border-white/[0.1] group-focus-within:border-white/[0.1] transition-all duration-300">
               <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-cyan-400 drop-shadow-[0_0_5px_rgba(34,211,238,0.5)]"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
@@ -117,28 +115,30 @@ const summaryId = `portfolio-summary-${(summaryHash >>> 0).toString(36)}`;
 
           <div class="flex-grow"></div>
 
+          {!safeTechStack.length && <span class="mt-4 text-xs text-gray-400">Stack not listed</span>}
           {safeTechStack.length > 0 && (
             <div class="tech-stack flex flex-wrap gap-2 mt-6">
               {safeTechStack.slice(0, 3).map(tech => (
                 <span class="tech-pill px-3 py-1.5 rounded-full bg-blue-500/[0.06] text-blue-200/80 text-[10px] font-bold tracking-widest uppercase border border-blue-500/20 shadow-sm transition-colors duration-300 group-hover:border-blue-500/40 group-focus-within:border-blue-500/40 group-hover:bg-blue-500/[0.12] group-focus-within:bg-blue-500/[0.12] group-hover:text-blue-100 group-focus-within:text-blue-100">{tech}</span>
               ))}
-              {safeTechStack.length > 3 && (
-                <span class="tech-overflow px-3 py-1.5 rounded-full bg-white/[0.04] text-white/70 text-[10px] font-bold tracking-widest uppercase border border-white/[0.08] shadow-sm">+{safeTechStack.length - 3}</span>
-              )}
             </div>
           )}
         </div>
       </a>
+      {safeTechStack.length > 3 && (
+        <button type="button" class="expand-tags" aria-expanded="false"
+          aria-label={`Show all technologies for ${displayName}`}>+{safeTechStack.length - 3} more</button>
+      )}
 
       <button
         type="button"
         class="bookmark-btn absolute top-4 right-4 z-30 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/[0.1] text-white/70 hover:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/40 hover:shadow-[0_0_20px_rgba(244,63,94,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-90 transition-[transform,color,background-color,border-color,box-shadow] duration-150 group/btn"
         data-url={url}
-        aria-label={`Save ${displayName}'s portfolio to My Likes. ${safeLikes} ${safeLikes === 1 ? 'like' : 'likes'}.`}
+        aria-label={`Save ${displayName}'s portfolio. Daily save total pending.`}
         aria-pressed="false"
       >
         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="heart-icon transition-transform duration-150 group-hover/btn:scale-110 active:scale-90"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-        <span class="text-xs font-bold tracking-wide like-count">{safeLikes}</span>
+        <span class="text-xs font-bold tracking-wide like-count">–</span>
       </button>
     </div>
   </div>

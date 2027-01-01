@@ -57,6 +57,7 @@ describe('submission snapshot CLI modes', () => {
         is_portfolio: true,
         ai_processed: true,
         [PRIVATE_REVIEW_MARKER]: 'accepted-id',
+        __private_approved_url: 'https://accepted.example',
       },
     ];
 
@@ -73,7 +74,7 @@ describe('submission snapshot CLI modes', () => {
         'https://accepted.example',
       ]);
       expect(publicRecords.every(
-        (record) => !(PRIVATE_REVIEW_MARKER in record),
+        (record) => !(PRIVATE_REVIEW_MARKER in record) && !('__private_approved_url' in record),
       )).toBe(true);
       expect(JSON.parse(await fs.readFile(privateFile, 'utf8'))).toHaveLength(3);
 

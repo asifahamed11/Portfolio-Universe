@@ -1,23 +1,18 @@
-import { PRIVATE_REVIEW_MARKER } from './submission-review-state.js';
+import { PRIVATE_REVIEW_MARKER, approvedReview } from './submission-review-state.js';
 
-/**
- * Return true when a local portfolio record is eligible for public delivery.
- *
- * Historical records without an explicit flag remain publishable to preserve
- * the site's existing behavior. Review candidates and rejected submissions use
- * an explicit `false` value and must stay out of public Firestore documents.
- */
+// Historical records without a verdict remain in the source for reprocessing.
 export function isPublishablePortfolio(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
     return false;
   }
 
+  if (record.listing_paused) return false;
   const hasPrivateReviewMarker = typeof record[PRIVATE_REVIEW_MARKER] === 'string'
     && record[PRIVATE_REVIEW_MARKER].length > 0;
   if (hasPrivateReviewMarker) {
-    return record.ai_processed === true && record.is_portfolio === true;
+    return approvedReview(record);
   }
-  return record.is_portfolio !== false;
+  return record.is_portfolio === true;
 }
 
 export function filterPublishablePortfolios(records) {

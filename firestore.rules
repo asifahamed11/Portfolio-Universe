@@ -61,6 +61,17 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
+    // Only the owner can read their status. Review notes are never copied here.
+    match /submission_status/{userId} {
+      allow get: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['status', 'processedAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.processedAt == request.time
+        && getAfter(/databases/$(database)/documents/submissions/$(userId)).data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/submissions/$(userId)).data.status == 'pending';
+    }
+
     // Users may create a small, exact-schema review request. Status changes
     // and reads are reserved for the Admin SDK workflow.
     match /submissions/{submissionId} {

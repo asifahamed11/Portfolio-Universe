@@ -1,4 +1,23 @@
 export const PRIVATE_REVIEW_MARKER = '__private_submission_review_id';
+export const APPROVAL_MARKER = '__private_approved_url';
+
+// Only the trusted checkpoint can grant approval, based on a prior completed
+// review of this same URL. The public client cannot set these admin fields.
+export function applyModeratorDecision(record, submission) {
+  delete record[APPROVAL_MARKER];
+  const prior = submission.reviewRecord;
+  if (!record.ai_processed || !record.is_portfolio ||
+      prior?.ai_processed !== true || prior.is_portfolio !== true ||
+      prior.url !== record.url || submission.url !== record.url) return;
+  if (submission.rejectedUrl === record.url) record.is_portfolio = false;
+  else if (submission.approvedUrl === record.url) record[APPROVAL_MARKER] = record.url;
+}
+
+export function approvedReview(record) {
+  return record.ai_processed === true && record.is_portfolio === true &&
+    typeof record.url === 'string' && Boolean(record.url) && record[APPROVAL_MARKER] === record.url;
+}
+
 const MAX_REVIEW_RECORD_BYTES = 200 * 1024;
 
 export function markPrivateSubmissionRecord(record, submissionId) {
@@ -19,6 +38,7 @@ export function toPrivateReviewRecord(record) {
 
   const reviewRecord = structuredClone(record);
   delete reviewRecord[PRIVATE_REVIEW_MARKER];
+  delete reviewRecord[APPROVAL_MARKER];
   const serialized = JSON.stringify(reviewRecord);
   if (Buffer.byteLength(serialized, 'utf8') > MAX_REVIEW_RECORD_BYTES) {
     throw new Error('A private submission review record exceeded the size limit.');
@@ -46,10 +66,11 @@ export function buildPublicPortfolioSnapshot(records) {
     const isPrivateReview = typeof snapshot[PRIVATE_REVIEW_MARKER] === 'string'
       && snapshot[PRIVATE_REVIEW_MARKER].length > 0;
     delete snapshot[PRIVATE_REVIEW_MARKER];
+    delete snapshot[APPROVAL_MARKER];
 
     if (
       isPrivateReview
-      && !(snapshot.ai_processed === true && snapshot.is_portfolio === true)
+      && !approvedReview(record)
     ) {
       continue;
     }

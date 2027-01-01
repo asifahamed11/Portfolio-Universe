@@ -4,12 +4,28 @@ from datetime import datetime, timezone
 from scripts.pipeline_state import (
     is_retryable_http_status,
     mark_attempt,
+    select_batch,
+    batch_health,
     mark_failure,
 )
 from scripts.review_privacy import safe_review_error, safe_review_label
 
 
 class PipelineRetryStateTests(unittest.TestCase):
+    def test_retry_capacity_and_age_order(self):
+        pending = [{'url': 'new1'}, {'url': 'new2'},
+                   {'url': 'recent', 'ai_attempts': 2, 'ai_last_attempt_at': '2026-11-01'},
+                   {'url': 'old', 'ai_attempts': 27, 'ai_last_attempt_at': '2026-09-01'}]
+        self.assertEqual([r['url'] for r in select_batch(pending, 2)], ['new1', 'old'])
+        self.assertEqual(len(select_batch(pending, 100)), 4)
+
+    def test_failed_batch_and_provider_reporting(self):
+        rows = [{'ai_last_error': 'provider-output-failed'}, {'ai_last_error': 'no-usable-text'}]
+        self.assertTrue(batch_health(rows, 2, 0)['needs_attention'])
+        self.assertEqual(batch_health(rows, 2, 0)['provider_failures'], 1)
+        self.assertFalse(batch_health(rows, 2, 1)['needs_attention'])
+        self.assertFalse(batch_health([], 0, 0)['needs_attention'])
+
     def setUp(self) -> None:
         self.now = datetime(2026, 1, 1, tzinfo=timezone.utc)
 

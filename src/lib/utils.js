@@ -107,7 +107,7 @@ export const toSafeCount = (value) => {
 export const getPortfolioDisplayName = (name, url) => {
   if (typeof name === 'string') {
     const cleanName = name.trim().replace(/\s+/g, ' ');
-    if (cleanName) return cleanName.slice(0, 120);
+    if (cleanName && !/^(?:not provided|unknown|not specified|n\/a)$/i.test(cleanName)) return cleanName.slice(0, 120);
   }
 
   try {

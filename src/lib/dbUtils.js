@@ -1,13 +1,14 @@
-import { db } from './firebase.js';
+import { app } from './firebase.js';
 import {
   doc,
   getDoc,
+  getFirestore,
   increment,
   runTransaction,
   serverTimestamp,
-  setDoc,
+  writeBatch,
   updateDoc,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import {
   normalizePortfolioUrl,
   sanitizeBookmarks,
@@ -20,6 +21,7 @@ import {
 export { urlToKey };
 
 // References
+const db = getFirestore(app);
 const globalLikesRef = doc(db, 'global_stats', 'likes');
 
 // Fetch global likes map
@@ -171,23 +173,36 @@ export const incrementPortfolioView = async (url) => {
 // Submit a new portfolio for review
 export const submitPortfolio = async (uid, name, url) => {
   if (typeof uid !== 'string' || !uid) throw new TypeError('A user id is required.');
-  const normalizedName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 100) : '';
+  const normalizedName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
   const normalizedUrl = normalizePortfolioUrl(url);
+  if (normalizedName.length > 100) throw new TypeError('Use at most 100 characters.');
   if (!normalizedName) throw new TypeError('A portfolio name is required.');
   if (!normalizedUrl) throw new TypeError('A valid portfolio URL is required.');
 
   try {
     const submissionRef = doc(db, 'submissions', uid);
-    await setDoc(submissionRef, {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'submission_status', uid), {
+      status: 'pending', processedAt: serverTimestamp(),
+    });
+    batch.set(submissionRef, {
       uid,
       name: normalizedName,
       url: normalizedUrl,
       status: 'pending',
       createdAt: serverTimestamp()
     });
+    await batch.commit();
     return true;
   } catch (error) {
     console.error("Failed to submit portfolio:", error);
     throw error;
   }
 };
+
+export async function fetchSubmissionStatus(uid) {
+  const snapshot = await getDoc(doc(db, 'submission_status', uid));
+  if (!snapshot.exists()) return null;
+  const data = snapshot.data();
+  return { status: data.status, processedAt: data.processedAt?.toMillis() };
+}

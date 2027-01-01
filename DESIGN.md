@@ -1,0 +1,3 @@
+# Portfolio Universe
+
+Keep the midnight dot field, glass navigation, cyan focus, metallic Space Grotesk heading, Outfit body and current card artwork. Preserve desktop proportions and hero motion. Keep the nav, hero, discovery controls, gallery and footer in order. On small screens shorten gaps, show two filter columns and provide 44px touch targets. Retain the existing card lift and summary reveal with reduced-motion and keyboard alternatives. Use the existing rounded controls and no new component dependencies. Prefer a bounded gallery and static HTML navigation to a growing infinite feed. Preserve data and distinguish unknown metadata from verified facts.

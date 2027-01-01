@@ -48,3 +48,6 @@ venv/
 
 # Local bundled runtime
 .node/
+
+# Local browser evidence
+.qa/

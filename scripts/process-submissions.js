@@ -12,6 +12,8 @@ import {
   writeJsonAtomic,
 } from './update-data.js';
 import {
+  applyModeratorDecision,
+  approvedReview,
   buildPublicPortfolioSnapshot,
   markPrivateSubmissionRecord,
   PRIVATE_REVIEW_MARKER,
@@ -223,6 +225,10 @@ async function commitStatusUpdates(db, updates) {
   for (let offset = 0; offset < updates.length; offset += REVIEW_BATCH_LIMIT) {
     const batch = db.batch();
     for (const update of updates.slice(offset, offset + REVIEW_BATCH_LIMIT)) {
+      batch.set(db.collection('submission_status').doc(update.ref.id), {
+        status: update.data.status,
+        processedAt: FieldValue.serverTimestamp(),
+      });
       batch.update(update.ref, {
         ...update.data,
         processedAt: FieldValue.serverTimestamp(),
@@ -235,12 +241,14 @@ async function commitStatusUpdates(db, updates) {
 function clearedReviewState(data) {
   return {
     ...data,
+    approvedUrl: FieldValue.delete(),
+    rejectedUrl: FieldValue.delete(),
     reviewRecord: FieldValue.delete(),
     reviewUpdatedAt: FieldValue.delete(),
   };
 }
 
-async function checkpointSubmissionReviews(db, portfolios) {
+export async function checkpointSubmissionReviews(db, portfolios, outputFile) {
   const queued = await fetchSubmissions(db, ['queued']);
   const queuedById = new Map(queued.map((document) => [document.id, document]));
   const recordsBySubmissionId = new Map();
@@ -257,7 +265,7 @@ async function checkpointSubmissionReviews(db, portfolios) {
   const updates = [];
   for (const [submissionId, portfolio] of recordsBySubmissionId) {
     const document = queuedById.get(submissionId);
-    if (!document) continue;
+    if (!document) throw new Error('Missing queued submission at review checkpoint.');
     const submissionUrl = normalizePortfolioUrl(document.data().url);
     if (
       !submissionUrl
@@ -267,6 +275,7 @@ async function checkpointSubmissionReviews(db, portfolios) {
         'A private review record no longer matches its submission URL.',
       );
     }
+    applyModeratorDecision(portfolio, { ...document.data(), url: submissionUrl });
     updates.push({ document, portfolio });
   }
 
@@ -276,6 +285,11 @@ async function checkpointSubmissionReviews(db, portfolios) {
       const { document, portfolio }
       of updates.slice(offset, offset + REVIEW_BATCH_LIMIT)
     ) {
+      const awaiting = portfolio.ai_processed && portfolio.is_portfolio && !approvedReview(portfolio);
+      batch.set(db.collection('submission_status').doc(document.id), {
+        status: awaiting ? 'review' : 'queued',
+        processedAt: FieldValue.serverTimestamp(),
+      });
       batch.update(document.ref, {
         reviewRecord: toPrivateReviewRecord(portfolio),
         reviewUpdatedAt: FieldValue.serverTimestamp(),
@@ -283,10 +297,11 @@ async function checkpointSubmissionReviews(db, portfolios) {
     }
     await batch.commit();
   }
+  if (updates.length) await writeJsonAtomic(outputFile, portfolios);
   console.log(`Checkpointed ${updates.length} private submission review records.`);
 }
 
-async function finalizeQueuedSubmissions(db, portfolios) {
+export async function finalizeQueuedSubmissions(db, portfolios) {
   const knownPortfolios = new Map(
     portfolios.map((portfolio) => [canonicalUrlKey(portfolio.url), portfolio]),
   );
@@ -298,6 +313,7 @@ async function finalizeQueuedSubmissions(db, portfolios) {
     const key = canonicalUrlKey(url);
     const portfolio = key ? knownPortfolios.get(key) : null;
     if (!portfolio?.ai_processed) continue;
+    if (portfolio[PRIVATE_REVIEW_MARKER] && portfolio.is_portfolio && !approvedReview(portfolio)) continue;
 
     updates.push({
       ref: document.ref,
@@ -307,7 +323,7 @@ async function finalizeQueuedSubmissions(db, portfolios) {
             status: 'rejected',
             reason: portfolio.ai_terminal_failure === true
               ? 'Automated review could not retrieve or analyze this URL after repeated attempts.'
-              : 'Automated review did not identify a portfolio.',
+              : 'The review did not approve this portfolio.',
           }),
     });
   }
@@ -316,7 +332,7 @@ async function finalizeQueuedSubmissions(db, portfolios) {
   console.log(`Finalized ${updates.length} AI-reviewed submissions.`);
 }
 
-async function queuePendingSubmissions(db, portfolios) {
+export async function queuePendingSubmissions(db, portfolios, outputFile) {
   const byUrl = new Map(
     portfolios.map((portfolio) => [canonicalUrlKey(portfolio.url), portfolio]),
   );
@@ -456,7 +472,7 @@ async function queuePendingSubmissions(db, portfolios) {
   // submissions remain discoverable and the next run safely retries them.
   await commitStatusUpdates(db, updates);
   if (changedLocalData) {
-    await writeJsonAtomic(DATA_FILE, portfolios);
+    await writeJsonAtomic(outputFile, portfolios);
   }
 
   console.log(
@@ -496,9 +512,9 @@ async function run() {
   if (mode === 'finalize') {
     await finalizeQueuedSubmissions(db, portfolios);
   } else if (mode === 'checkpoint') {
-    await checkpointSubmissionReviews(db, portfolios);
+    await checkpointSubmissionReviews(db, portfolios, DATA_FILE);
   } else {
-    await queuePendingSubmissions(db, portfolios);
+    await queuePendingSubmissions(db, portfolios, DATA_FILE);
   }
 }
 

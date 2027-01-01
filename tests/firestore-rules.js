@@ -1,4 +1,11 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { initializeApp, deleteApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { queuePendingSubmissions, checkpointSubmissionReviews, finalizeQueuedSubmissions } from '../scripts/process-submissions.js';
+import { buildPublicPortfolioSnapshot } from '../scripts/submission-review-state.js';
+import { filterPublishablePortfolios } from '../scripts/portfolio-publication.js';
 import {
   assertFails,
   assertSucceeds,
@@ -11,18 +18,20 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   afterAll,
   beforeAll,
   beforeEach,
   describe,
+  expect,
   it,
 } from 'vitest';
 
 const PROJECT_ID = 'demo-portfolio-universe';
 const EMULATOR_HOST = '127.0.0.1';
-const EMULATOR_PORT = 8080;
+const EMULATOR_PORT = Number(process.env.FIRESTORE_EMULATOR_HOST?.split(':').at(-1) || 8080);
 const PORTFOLIO_PATH = 'portfolios/example';
 
 let testEnvironment;
@@ -225,5 +234,72 @@ describe('submission queue', () => {
       processedAt: Timestamp.fromMillis(Date.now() - (25 * hour)),
     });
     await assertSucceeds(setDoc(submissionRef, submission('alice')));
+  });
+});
+
+describe('submission status projection', () => {
+  it('requires atomic pending submission and limits status to the owner', async () => {
+    const db = testEnvironment.authenticatedContext('alice').firestore();
+    const status = doc(db, 'submission_status/alice');
+    const pending = { status: 'pending', processedAt: serverTimestamp() };
+    await assertFails(setDoc(status, pending));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'submissions/alice'), submission('alice'));
+    batch.set(status, pending);
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(status));
+    await assertFails(updateDoc(status, {status: 'accepted'}));
+    await assertFails(getDoc(doc(testEnvironment.authenticatedContext('bob').firestore(), 'submission_status/alice')));
+    await assertFails(getDoc(doc(testEnvironment.unauthenticatedContext().firestore(), 'submission_status/alice')));
+    await assertFails(getDoc(doc(db, 'submissions/alice')));
+  });
+});
+
+
+describe('moderated private review lifecycle', () => {
+  it('holds a positive AI verdict through a fresh run until a moderator approves that URL', async () => {
+    const projectId = PROJECT_ID;
+    const host = EMULATOR_HOST + ':' + EMULATOR_PORT;
+    // Admin writes are restricted to this loopback demo emulator.
+    if (process.env.FIRESTORE_EMULATOR_HOST && process.env.FIRESTORE_EMULATOR_HOST !== host) {
+      throw new Error('Use the loopback emulator.');
+    }
+    const app = initializeApp({ projectId }, 'moderation-demo');
+    const db = getFirestore(app);
+    db.settings({ host, ssl: false });
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'review-test-'));
+    const file = path.join(temp, 'records.json');
+    const user = testEnvironment.authenticatedContext('alice').firestore();
+    const ref = db.collection('submissions').doc('alice');
+    const status = doc(user, 'submission_status/alice');
+    try {
+      await assertSucceeds(setDoc(doc(user, 'submissions/alice'), submission('alice')));
+      const first = [];
+      await queuePendingSubmissions(db, first, file);
+      expect(first).toHaveLength(1);
+      Object.assign(first[0], { ai_processed: true, is_portfolio: true });
+      await checkpointSubmissionReviews(db, first, file);
+      expect(buildPublicPortfolioSnapshot(first)).toEqual([]);
+      expect(filterPublishablePortfolios(first)).toEqual([]);
+      expect((await getDoc(status)).data().status).toBe('review');
+      await finalizeQueuedSubmissions(db, first);
+      expect((await ref.get()).data().status).toBe('queued');
+      await assertFails(updateDoc(doc(user, 'submissions/alice'), { approvedUrl: first[0].url }));
+      await ref.update({ approvedUrl: first[0].url });
+      const resumed = [];
+      await queuePendingSubmissions(db, resumed, file);
+      await checkpointSubmissionReviews(db, resumed, file);
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(filterPublishablePortfolios(saved)).toHaveLength(1);
+      const publicRows = buildPublicPortfolioSnapshot(saved);
+      expect(publicRows).toHaveLength(1);
+      expect(JSON.stringify(publicRows)).not.toContain('__private');
+      await finalizeQueuedSubmissions(db, saved);
+      expect((await getDoc(status)).data().status).toBe('accepted');
+      expect((await ref.get()).data()).not.toHaveProperty('reviewRecord');
+    } finally {
+      await deleteApp(app);
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
   });
 });

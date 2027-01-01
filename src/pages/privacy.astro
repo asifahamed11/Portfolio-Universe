@@ -41,7 +41,7 @@ const canonicalUrl = new URL(`${import.meta.env.BASE_URL}privacy/`, Astro.site);
         <div class="space-y-8 text-gray-300 leading-relaxed">
           <section>
             <h2 class="text-2xl font-bold text-white mb-4">1. Information We Collect</h2>
-            <p>When you sign in with GitHub or Google, Firebase Authentication provides basic account details such as your user ID, display name, email address, and profile picture. We store your portfolio bookmarks and, when you submit a portfolio, the submitted name, URL, account ID, status, and timestamp. Signed-in portfolio visits increment a counter, and aggregate like totals are derived from bookmark records by a trusted maintenance job. Google Analytics may also collect usage and device information.</p>
+            <p>When you sign in with GitHub or Google, Firebase Authentication provides basic account details such as your user ID, display name, email address, and profile picture. We store your portfolio bookmarks and, when you submit a portfolio, the submitted name, URL, account ID, status, and timestamp. Signed-in portfolio visits increment a counter, and public save totals are derived from bookmark records by a trusted maintenance job. Google Analytics may also collect usage and device information.</p>
           </section>
 
           <section>
@@ -56,7 +56,7 @@ const canonicalUrl = new URL(`${import.meta.env.BASE_URL}privacy/`, Astro.site);
 
           <section>
             <h2 class="text-2xl font-bold text-white mb-4">4. Your Choices</h2>
-            <p>You can use the public directory without signing in. You can remove individual bookmarks in My Likes and sign out at any time. Browser settings and content blockers may limit analytics cookies or similar storage.</p>
+            <p>You can use the public directory without signing in. You can remove individual bookmarks in Saved and sign out at any time. The directory keeps your bookmark list in memory while signed in and clears it on logout. The public save count is an aggregate updated daily. Browser settings and content blockers may limit analytics cookies or similar storage.</p>
           </section>
 
           <section>

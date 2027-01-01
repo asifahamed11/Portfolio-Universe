@@ -1,12 +1,6 @@
 import Lenis from 'lenis';
-import { auth } from '../lib/firebase.js';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import {
-  fetchGlobalLikes,
-  fetchUserBookmarks,
-  incrementPortfolioView as incrementPortfolioViewInFirestore,
-  toggleLikeInFirestore,
-} from '../lib/dbUtils.js';
+import { currentUser, connect, directoryDb } from '../lib/session.js';
+import { PAGE_SIZE, matchesQuery, orderedTags, searchKey, discoveryParams, discoveryUrl } from '../lib/discovery.js';
 import {
   normalizePortfolioUrl,
   sanitizeBookmarks,
@@ -28,59 +22,18 @@ const PORTFOLIO_DATA_RETRY_DELAYS_MS = [1_000, 3_000];
 const PORTFOLIO_DATA_BACKGROUND_RETRY_MS = 30_000;
 const DEFAULT_AVATAR =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" fill="%239CA3AF" viewBox="0 0 24 24"><path d="M12 2a5 5 0 1 0 5 5 5 5 0 0 0-5-5zm0 8a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm9 11v-1a7 7 0 0 0-7-7h-4a7 7 0 0 0-7 7v1h2v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1z"/></svg>';
-const memoryStorage = new Map();
-
-const storageGet = (key) => {
-  try {
-    const value = localStorage.getItem(key);
-    if (value !== null) memoryStorage.set(key, value);
-    return value ?? memoryStorage.get(key) ?? null;
-  } catch {
-    return memoryStorage.get(key) ?? null;
+// Keep private URLs in memory only. Remove legacy persistent copies on upgrade.
+try {
+  for (const key of Object.keys(localStorage)) {
+    if (key === 'pu_user' || key.startsWith('pu_bookmarks_')) localStorage.removeItem(key);
   }
-};
-
-const storageSet = (key, value) => {
-  memoryStorage.set(key, value);
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Keep the session usable with the in-memory fallback.
-  }
-};
-
-const storageRemove = (key) => {
-  memoryStorage.delete(key);
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // The in-memory value has still been cleared.
-  }
-};
-
-const parseJSON = (value, fallback) => {
-  if (typeof value !== 'string' || !value) return fallback;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
-};
-
-const getStoredUser = () => {
-  const user = parseJSON(storageGet('pu_user'), null);
-  return user && typeof user.uid === 'string' && user.uid ? user : null;
-};
-
-const getBookmarkStorageKey = (uid) => `pu_bookmarks_${uid}`;
-
-const readStoredBookmarks = (uid) =>
-  sanitizeBookmarks(parseJSON(storageGet(getBookmarkStorageKey(uid)), []));
-
-const writeStoredBookmarks = (uid, bookmarks) => {
-  const normalized = sanitizeBookmarks(bookmarks);
-  storageSet(getBookmarkStorageKey(uid), JSON.stringify(normalized));
-  return normalized;
+} catch { /* Browsing is available when storage is disabled. */ }
+let sessionUser = null;
+let savedUrls = [];
+const getStoredUser = () => sessionUser;
+const readStoredBookmarks = uid => sessionUser?.uid === uid ? savedUrls : [];
+const writeStoredBookmarks = (uid, urls) => {
+  if (sessionUser?.uid === uid) savedUrls = sanitizeBookmarks(urls);
 };
 
 const createToastIcon = (kind) => {
@@ -109,7 +62,7 @@ window.showToast = (message, icon = 'check') => {
   text.textContent = String(message);
 
   toast.append(createToastIcon(icon), text);
-  container.appendChild(toast);
+  container.replaceChildren(toast);
 
   requestAnimationFrame(() => {
     toast.classList.remove('translate-y-10', 'opacity-0');
@@ -128,7 +81,10 @@ const initializeApp = () => {
   if (!gridContainer) return;
 
   const cardTemplate = document.getElementById('portfolioCardTemplate');
-  const loadMoreContainer = document.getElementById('loadMoreContainer');
+  const pager = document.getElementById('directoryPager');
+  const previousPage = document.getElementById('previousPage');
+  const nextPage = document.getElementById('nextPage');
+  const pageNumber = document.getElementById('pageNumber');
   const emptyState = document.getElementById('emptyState');
   const resultStatus = document.getElementById('resultStatus');
   const resultCount = document.getElementById('resultCount');
@@ -151,11 +107,10 @@ const initializeApp = () => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const discoveryMenuController = enhanceDiscoveryMenus();
 
-  const ITEMS_PER_PAGE = 20;
-  const INITIAL_VISIBLE_COUNT = 40;
+  const disposeImage = new WeakMap();
   const itemElements = new Map();
   const pendingBookmarkUrls = new Set();
-  const optimisticLikeDeltas = new Map();
+  let totalsReady = false;
   let allPortfolios = [];
   let filteredItems = [];
   let roleFilter = 'all';
@@ -163,7 +118,7 @@ const initializeApp = () => {
   let onlySaved = false;
   let sortMode = 'curated';
   let searchQuery = '';
-  let visibleCount = INITIAL_VISIBLE_COUNT;
+  let page = 1;
   let cachedGlobalLikes = {};
   let searchTimer = 0;
   let authGeneration = 0;
@@ -184,7 +139,7 @@ const initializeApp = () => {
     maxTotal: 16,
   });
 
-  const initialWrappers = Array.from(
+  let initialWrappers = Array.from(
     gridContainer.querySelectorAll(':scope > .portfolio-wrapper')
   );
 
@@ -196,12 +151,12 @@ const initializeApp = () => {
       return;
     }
 
-    installPreviewRecovery(image, {
+    disposeImage.set(image, installPreviewRecovery(image, {
       portfolioUrl,
       fallbackSrc: FALLBACK_SCREENSHOT,
       requestMshotsRetryAttempt,
       requestSecondaryAttempt: requestSecondaryPreviewAttempt,
-    });
+    }));
   };
 
   for (const wrapper of initialWrappers) {
@@ -231,7 +186,9 @@ const initializeApp = () => {
       }, index))
       .filter(Boolean);
 
-  allPortfolios = extractInitialPortfolios();
+  const fallbackPortfolios = extractInitialPortfolios();
+  initialWrappers = [];
+  allPortfolios = fallbackPortfolios;
   filteredItems = [...allPortfolios];
 
   const sanitizePortfolioList = (records) => {
@@ -308,14 +265,12 @@ const initializeApp = () => {
     setElementText(wrapper, '.portfolio-name', portfolio.name);
     setElementText(wrapper, '.view-count', portfolio.views);
     const viewsContainer = wrapper.querySelector('.view-count')?.parentElement;
-    if (viewsContainer) viewsContainer.title = `${portfolio.views} views`;
+    if (viewsContainer) viewsContainer.title = `${portfolio.views} signed-in visits · updated daily`;
 
     const hireBadge = wrapper.querySelector('.hire-badge-container');
     if (hireBadge instanceof HTMLElement) hireBadge.hidden = !portfolio.available_for_hire;
 
-    const roleBadge = wrapper.querySelector('.role-badge');
-    if (roleBadge instanceof HTMLElement) roleBadge.hidden = !portfolio.role;
-    setElementText(wrapper, '.role-text', portfolio.role);
+    setElementText(wrapper, '.role-text', portfolio.role || new URL(portfolio.url).hostname);
 
     const mobileSummary = wrapper.querySelector('.mobile-summary');
     if (mobileSummary instanceof HTMLElement) {
@@ -329,25 +284,16 @@ const initializeApp = () => {
     setElementText(wrapper, '.sr-summary', portfolio.summary);
 
     const techStack = wrapper.querySelector('.tech-stack');
-    const techPills = Array.from(wrapper.querySelectorAll('.tech-pill'));
-    if (techStack instanceof HTMLElement) techStack.hidden = portfolio.tech_stack.length === 0;
-    for (let index = 0; index < techPills.length; index += 1) {
-      const pill = techPills[index];
-      const tech = portfolio.tech_stack[index];
-      pill.textContent = tech || '';
-      pill.hidden = !tech;
-    }
-    const overflow = wrapper.querySelector('.tech-overflow');
-    if (overflow instanceof HTMLElement) {
-      const overflowCount = Math.max(0, portfolio.tech_stack.length - 3);
-      overflow.hidden = overflowCount === 0;
-      overflow.textContent = `+${overflowCount}`;
+    if (techStack && !portfolio.tech_stack.length) {
+      techStack.textContent = 'Stack not listed';
+      techStack.classList.add('text-xs', 'text-gray-400');
+      wrapper.querySelector('.expand-tags')?.remove();
     }
 
     const bookmarkButton = wrapper.querySelector('.bookmark-btn');
     if (bookmarkButton instanceof HTMLButtonElement) {
       bookmarkButton.dataset.url = portfolio.url;
-      bookmarkButton.setAttribute('aria-label', `Save ${portfolio.name}'s portfolio to My Likes`);
+      bookmarkButton.setAttribute('aria-label', `Save ${portfolio.name}'s portfolio`);
       bookmarkButton.setAttribute('aria-pressed', 'false');
     }
     setElementText(wrapper, '.like-count', portfolio.baseLikes);
@@ -416,10 +362,7 @@ const initializeApp = () => {
       const persistedCount = key
         ? readGlobalLikeCount(source, portfolio.url, key)
         : 0;
-      portfolio.baseLikes = Math.max(
-        0,
-        persistedCount + (optimisticLikeDeltas.get(portfolio.url) || 0),
-      );
+      portfolio.baseLikes = persistedCount;
     }
   };
 
@@ -432,6 +375,11 @@ const initializeApp = () => {
       const url = normalizePortfolioUrl(button.dataset.url);
       const countElement = button.querySelector('.like-count');
       if (!url || !countElement) continue;
+      if (!totalsReady) {
+        countElement.textContent = '–';
+        updateBookmarkButtonLabel(button);
+        continue;
+      }
 
       try {
         const count = Math.max(
@@ -440,7 +388,7 @@ const initializeApp = () => {
             cachedGlobalLikes,
             url,
             await getLikeKey(url),
-          ) + (optimisticLikeDeltas.get(url) || 0),
+          ),
         );
         countElement.textContent = String(count);
       } catch {
@@ -459,11 +407,11 @@ const initializeApp = () => {
       ?.querySelector('.portfolio-name')?.textContent?.trim() || 'this portfolio';
     const count = toSafeCount(button.querySelector('.like-count')?.textContent);
     const action = liked
-      ? `Remove ${name} from My Likes`
-      : `Save ${name} to My Likes`;
+      ? `Remove ${name} from Saved`
+      : `Save ${name}’s portfolio`;
     button.setAttribute(
       'aria-label',
-      `${action}. ${count} ${count === 1 ? 'like' : 'likes'}.`,
+      !totalsReady ? action + '. Daily save total unavailable.' : `${action}. ${count} ${count === 1 ? 'save' : 'saves'} at the last daily update.`,
     );
   };
 
@@ -508,28 +456,6 @@ const initializeApp = () => {
     }
   };
 
-  const adjustOptimisticLikeCount = (url, amount) => {
-    const nextDelta = (optimisticLikeDeltas.get(url) || 0) + amount;
-    if (nextDelta === 0) optimisticLikeDeltas.delete(url);
-    else optimisticLikeDeltas.set(url, nextDelta);
-
-    for (const portfolio of allPortfolios) {
-      if (portfolio.url === url) {
-        portfolio.baseLikes = Math.max(0, toSafeCount(portfolio.baseLikes) + amount);
-      }
-    }
-    for (const button of gridContainer.querySelectorAll('.bookmark-btn')) {
-      if (normalizePortfolioUrl(button.dataset.url) !== url) continue;
-      const countElement = button.querySelector('.like-count');
-      if (countElement) {
-        countElement.textContent = String(
-          Math.max(0, toSafeCount(countElement.textContent) + amount),
-        );
-      }
-      updateBookmarkButtonLabel(button);
-    }
-  };
-
   const updateResultStatus = () => {
     const hasActiveFilters =
       Boolean(searchQuery)
@@ -554,33 +480,70 @@ const initializeApp = () => {
     }
   };
 
-  const renderGrid = () => {
-    const itemsToShow = filteredItems.slice(0, visibleCount);
-    const fragment = document.createDocumentFragment();
+  const updateTags = (wrapper, portfolio) => {
+    const stack = wrapper.querySelector('.tech-stack');
+    if (!stack || !portfolio.tech_stack.length) return;
+    const tags = orderedTags(portfolio.tech_stack, searchQuery);
+    if (stack.dataset.query === searchQuery) return;
+    stack.dataset.query = searchQuery;
+    const expanded = wrapper.querySelector('.expand-tags');
+    const template = stack.querySelector('.tech-pill');
+    if (!template) return;
+    stack.replaceChildren(...tags.map((text, index) => {
+      const pill = template.cloneNode(false);
+      pill.textContent = text;
+      pill.hidden = index >= 3;
+      return pill;
+    }));
+    if (expanded) {
+      expanded.hidden = tags.length <= 3;
+      expanded.setAttribute('aria-expanded', 'false');
+      expanded.textContent = '+' + (tags.length - 3) + ' more';
+      expanded.setAttribute('aria-label', 'Show all technologies for ' + portfolio.name);
+    }
+  };
 
-    for (const portfolio of itemsToShow) {
+  const renderGrid = () => {
+    const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+    page = Math.min(page, totalPages);
+    const itemsToShow = filteredItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const visible = new Set(itemsToShow.map(item => item.url));
+    for (const [url, wrapper] of itemElements) {
+      if (visible.has(url)) continue;
+      disposeImage.get(wrapper.querySelector('.portfolio-image'))?.();
+      wrapper.remove();
+      itemElements.delete(url);
+    }
+    const focused = gridContainer.contains(document.activeElement) ? document.activeElement : null;
+    for (const [index, portfolio] of itemsToShow.entries()) {
       let wrapper = itemElements.get(portfolio.url);
       if (!wrapper) {
         wrapper = createPortfolioElement(portfolio);
         if (!wrapper) continue;
         itemElements.set(portfolio.url, wrapper);
       }
-      fragment.appendChild(wrapper);
+      updateTags(wrapper, portfolio);
+      const current = gridContainer.children[index];
+      if (current !== wrapper) gridContainer.insertBefore(wrapper, current || null);
     }
-
-    gridContainer.replaceChildren(fragment);
+    if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
     updateBookmarkButtons();
     void applyGlobalLikesToButtons();
     updateResultStatus();
     gridContainer.setAttribute('aria-busy', 'false');
-
-    const hasResults = filteredItems.length > 0;
-    emptyState?.classList.toggle('hidden', hasResults);
-    if (loadMoreContainer) {
-      loadMoreContainer.style.display =
-        hasResults && visibleCount < filteredItems.length ? 'flex' : 'none';
-    }
+    emptyState?.classList.toggle('hidden', filteredItems.length > 0);
+    pager.hidden = totalPages < 2;
+    previousPage.disabled = page <= 1;
+    nextPage.disabled = page >= totalPages;
+    pageNumber.textContent = 'Page ' + page + ' of ' + totalPages;
   };
+
+  function saveDiscovery(method = 'pushState') {
+    const next = discoveryUrl(location.href, {
+      query: searchInput.value, role: roleFilter, sort: sortMode, hire: onlyHire, page: onlySaved ? 1 : page,
+    });
+    if (next.href !== location.href) history[method](null, '', next);
+  }
 
   const matchesRoleFilter = (portfolio) => {
     if (roleFilter === 'all') return true;
@@ -607,20 +570,15 @@ const initializeApp = () => {
   };
 
   const applyFilters = ({ resetPage = false } = {}) => {
-    if (resetPage) visibleCount = INITIAL_VISIBLE_COUNT;
+    if (resetPage) page = 1;
 
     const user = getStoredUser();
     const bookmarks = new Set(user ? readStoredBookmarks(user.uid) : []);
     const query = searchQuery;
 
     filteredItems = allPortfolios.filter((portfolio) => {
-      const name = portfolio.name.toLowerCase();
-      const role = portfolio.role.toLowerCase();
-      const tech = portfolio.tech_stack.join(',').toLowerCase();
-      const matchesSearch =
-        !query || name.includes(query) || role.includes(query) || tech.includes(query);
       return (
-        matchesSearch
+        matchesQuery(portfolio, query)
         && matchesRoleFilter(portfolio)
         && (!onlyHire || portfolio.available_for_hire)
         && (!onlySaved || bookmarks.has(portfolio.url))
@@ -641,6 +599,7 @@ const initializeApp = () => {
     });
 
     renderGrid();
+    if (resetPage) saveDiscovery();
   };
 
   const animateHeart = (url, isLiked) => {
@@ -660,7 +619,7 @@ const initializeApp = () => {
   const refreshBookmarksFromServer = async (uid, generation = authGeneration) => {
     const versionAtStart = bookmarkMutationVersion;
     try {
-      const bookmarks = await fetchUserBookmarks(uid);
+      const bookmarks = await (await directoryDb()).fetchUserBookmarks(uid);
       const sameUser = getStoredUser()?.uid === uid;
       if (
         generation === authGeneration
@@ -686,6 +645,7 @@ const initializeApp = () => {
     const url = normalizePortfolioUrl(rawUrl);
     if (!url || pendingBookmarkUrls.has(url)) return;
 
+    const generation = authGeneration;
     const before = readStoredBookmarks(user.uid);
     const shouldLike = !before.includes(url);
     const optimistic = shouldLike
@@ -717,7 +677,6 @@ const initializeApp = () => {
     bookmarkMutationVersion += 1;
     writeStoredBookmarks(user.uid, optimistic);
     pendingBookmarkUrls.add(url);
-    adjustOptimisticLikeCount(url, shouldLike ? 1 : -1);
     updateBookmarkButtonsForUrl(url, shouldLike, true);
     animateHeart(url, shouldLike);
     window.playPopSound?.(shouldLike ? 1 : 0.8);
@@ -738,12 +697,16 @@ const initializeApp = () => {
     }
 
     try {
-      await toggleLikeInFirestore(user.uid, url, shouldLike);
+      const db = await directoryDb();
+      if (generation !== authGeneration) return;
+      await db.toggleLikeInFirestore(user.uid, url, shouldLike);
+      if (generation !== authGeneration) return;
       window.showToast?.(
-        shouldLike ? 'Saved to My Likes!' : 'Removed from My Likes.',
+        shouldLike ? 'Portfolio saved.' : 'Bookmark removed.',
         shouldLike ? 'heart' : 'check'
       );
     } catch (error) {
+      if (generation !== authGeneration) return;
       console.error('Bookmark update failed:', error);
       const current = readStoredBookmarks(user.uid);
       const rolledBack = shouldLike
@@ -751,21 +714,20 @@ const initializeApp = () => {
         : [...new Set([...current, url])];
       bookmarkMutationVersion += 1;
       writeStoredBookmarks(user.uid, rolledBack);
-      adjustOptimisticLikeCount(url, shouldLike ? -1 : 1);
       window.showToast?.('Could not save that change. Please try again.', 'error');
       if (onlySaved) applyFilters();
     } finally {
-      pendingBookmarkUrls.delete(url);
-      const isLiked = readStoredBookmarks(user.uid).includes(url);
-      updateBookmarkButtonsForUrl(url, isLiked, false);
-      if (pendingBookmarkUrls.size === 0) {
-        void refreshBookmarksFromServer(user.uid);
+      if (generation === authGeneration) {
+        pendingBookmarkUrls.delete(url);
+        const isLiked = readStoredBookmarks(user.uid).includes(url);
+        updateBookmarkButtonsForUrl(url, isLiked, false);
+        if (pendingBookmarkUrls.size === 0) void refreshBookmarksFromServer(user.uid);
       }
     }
   };
 
   const recordPortfolioView = async (rawUrl) => {
-    if (!auth.currentUser) return;
+    if (!currentUser()) return;
     const url = normalizePortfolioUrl(rawUrl);
     if (!url) return;
 
@@ -779,7 +741,7 @@ const initializeApp = () => {
     }
 
     try {
-      await incrementPortfolioViewInFirestore(url);
+      await (await directoryDb()).incrementPortfolioView(url);
       if (key) sessionStorage.setItem(key, '1');
     } catch (error) {
       if (key) sessionStorage.removeItem(key);
@@ -793,6 +755,18 @@ const initializeApp = () => {
 
   gridContainer.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
+    const expand = target?.closest('.expand-tags');
+    if (expand) {
+      const wrapper = expand.closest('.portfolio-wrapper');
+      const pills = wrapper.querySelectorAll('.tech-pill');
+      const open = expand.getAttribute('aria-expanded') !== 'true';
+      pills.forEach((pill, i) => { pill.hidden = i >= 3 && !open; });
+      expand.setAttribute('aria-expanded', String(open));
+      expand.setAttribute('aria-label', (open ? 'Show fewer technologies for ' : 'Show all technologies for ') +
+        wrapper.querySelector('.portfolio-name').textContent.trim());
+      expand.textContent = open ? 'Show less' : '+' + (pills.length - 3) + ' more';
+      return;
+    }
     const bookmarkButton = target?.closest('.bookmark-btn');
     if (bookmarkButton instanceof HTMLButtonElement) {
       event.preventDefault();
@@ -851,7 +825,7 @@ const initializeApp = () => {
   };
 
   const commitSearch = (value) => {
-    searchQuery = value.toLowerCase().trim();
+    searchQuery = searchKey(value);
     syncSearchUi(value, { searching: false });
     applyFilters({ resetPage: true });
   };
@@ -930,6 +904,10 @@ const initializeApp = () => {
     if (!(event.currentTarget instanceof HTMLSelectElement)) return;
     sortMode = event.currentTarget.value || 'curated';
     applyFilters({ resetPage: true });
+    if (sortMode === 'likes') {
+      if (!totalsReady) window.showToast?.('Daily totals unavailable. Showing the default order for now.');
+      void rankBySaves();
+    }
   });
 
   hireFilterButton?.addEventListener('click', () => {
@@ -966,19 +944,37 @@ const initializeApp = () => {
     button.addEventListener('click', resetDiscovery);
   }
 
-  const loadNextPage = () => {
-    if (visibleCount >= filteredItems.length) return;
-    visibleCount = Math.min(filteredItems.length, visibleCount + ITEMS_PER_PAGE);
-    renderGrid();
+  const restoreDiscovery = () => {
+    clearTimeout(searchTimer);
+    const params = discoveryParams(location.href);
+    syncSearchUi(params.query);
+    searchQuery = searchKey(params.query);
+    roleFilterSelect.value = params.role;
+    sortSelect.value = params.sort;
+    roleFilter = roleFilterSelect.value || 'all';
+    sortMode = sortSelect.value || 'curated';
+    roleFilterSelect.value = roleFilter;
+    sortSelect.value = sortMode;
+    discoveryMenuController.syncAll();
+    onlyHire = params.hire;
+    onlySaved = false;
+    hireFilterButton.setAttribute('aria-pressed', String(onlyHire));
+    savedFilterButton.setAttribute('aria-pressed', 'false');
+    page = params.page;
+    applyFilters();
+    if (sortMode === 'likes') void rankBySaves();
   };
-
-  loadMoreContainer?.addEventListener('click', loadNextPage);
-  if ('IntersectionObserver' in window && loadMoreContainer) {
-    const loadMoreObserver = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) loadNextPage();
-    }, { rootMargin: '250px' });
-    loadMoreObserver.observe(loadMoreContainer);
-  }
+  window.addEventListener('popstate', restoreDiscovery);
+  const goToPage = (direction) => {
+    page += direction;
+    renderGrid();
+    if (!onlySaved) saveDiscovery();
+    const first = gridContainer.querySelector('.portfolio-link');
+    first?.focus({ preventScroll: true });
+    gridContainer.scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
+  previousPage.addEventListener('click', () => goToPage(-1));
+  nextPage.addEventListener('click', () => goToPage(1));
 
   const initializeScroll = () => {
     let lenis = null;
@@ -1073,60 +1069,58 @@ const initializeApp = () => {
     userAvatar.src = DEFAULT_AVATAR;
   });
 
-  onAuthStateChanged(auth, (user) => {
+  const handleAccount = (user) => {
     const generation = ++authGeneration;
-    updateAuthUI(user);
-
-    if (user) {
-      storageSet('pu_user', JSON.stringify({
-        name: user.displayName || 'User',
-        avatar: user.photoURL || null,
-        uid: user.uid,
-      }));
-      updateBookmarkButtons();
-      if (onlySaved) applyFilters();
-      void refreshBookmarksFromServer(user.uid, generation);
-    } else {
-      storageRemove('pu_user');
-      updateBookmarkButtons();
+    const changed = sessionUser?.uid !== user?.uid;
+    sessionUser = user;
+    if (changed) {
+      savedUrls = [];
+      pendingBookmarkUrls.clear();
       if (onlySaved) {
         onlySaved = false;
         savedFilterButton?.setAttribute('aria-pressed', 'false');
         applyFilters({ resetPage: true });
       }
     }
-
+    updateAuthUI(user);
+    updateBookmarkButtons();
+    if (user) void refreshBookmarksFromServer(user.uid, generation);
     window.dispatchEvent(new Event('auth-changed'));
-  });
+  };
 
   logoutButton?.addEventListener('click', async (event) => {
     event.stopPropagation();
     try {
-      await signOut(auth);
+      const service = await connect();
+      if (service) await service.signOut(service.auth);
     } catch (error) {
       console.error('Logout failed:', error);
       window.showToast?.('Could not log out. Please try again.', 'error');
     }
   });
 
-  window.addEventListener('storage', (event) => {
-    const user = getStoredUser();
-    if (!user || event.key !== getBookmarkStorageKey(user.uid)) return;
-    updateBookmarkButtons();
-    if (onlySaved) applyFilters();
+  // Re-read private state when returning from another tab. No private data on disk.
+  window.addEventListener('focus', () => {
+    if (sessionUser && !pendingBookmarkUrls.size) void refreshBookmarksFromServer(sessionUser.uid);
   });
 
   const loadGlobalLikes = async () => {
     try {
-      const likes = await fetchGlobalLikes();
-      cachedGlobalLikes = likes;
-      await applyLikesToPortfolios(allPortfolios, likes);
+      cachedGlobalLikes = await (await directoryDb()).fetchGlobalLikes();
+      totalsReady = true;
       await applyGlobalLikesToButtons();
-      applyFilters();
-    } catch (error) {
-      console.warn('Global like totals are unavailable; keeping the current counters.', error);
+      if (sortMode === 'likes') await rankBySaves();
+    } catch {
+      window.showToast?.('Daily save totals are currently unavailable.', 'error');
     }
   };
+
+  async function rankBySaves() {
+    const records = allPortfolios;
+    if (!totalsReady) return;
+    await applyLikesToPortfolios(records);
+    if (sortMode === 'likes' && records === allPortfolios) applyFilters();
+  }
 
   const fetchPortfolioRecords = async () => {
     const controller = new AbortController();
@@ -1187,7 +1181,6 @@ const initializeApp = () => {
           const sanitized = sanitizePortfolioList(records);
           if (sanitized.length === 0) throw new TypeError('No valid portfolios were found.');
 
-          await applyLikesToPortfolios(sanitized);
           allPortfolios = sanitized;
           portfolioDataLoaded = true;
           portfolioRetryRound = 0;
@@ -1195,7 +1188,9 @@ const initializeApp = () => {
             window.clearTimeout(portfolioRetryTimer);
             portfolioRetryTimer = 0;
           }
-          applyFilters({ resetPage: true });
+          page = onlySaved ? page : discoveryParams(location.href).page;
+          applyFilters();
+          if (sortMode === 'likes') void rankBySaves();
           if (portfolioFailureNotified) {
             window.showToast?.('All portfolios are available again.');
           }
@@ -1209,8 +1204,8 @@ const initializeApp = () => {
 
       console.error('Portfolio data failed to load:', lastError);
       if (!portfolioFailureNotified) {
-        allPortfolios = extractInitialPortfolios();
-        applyFilters({ resetPage: true });
+        allPortfolios = fallbackPortfolios;
+        applyFilters();
         if (notifyOnFailure) {
           window.showToast?.(
             'Some portfolios could not be loaded. Showing the available cards while reconnecting.',
@@ -1268,6 +1263,35 @@ const initializeApp = () => {
     tooltip.style.setProperty('--tooltip-shift', `${clampedLeft - idealLeft}px`);
   };
 
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || document.querySelector('[role="dialog"][aria-hidden="false"],[data-open="true"]')) return;
+    const cards = gridContainer.querySelectorAll('.portfolio-wrapper:hover, .portfolio-wrapper:focus-within');
+    let dismissed = false;
+    for (const card of cards) {
+      const brief = card.querySelector('.summary-brief');
+      if (!card.dataset.dismissed && brief?.getClientRects().length
+          && getComputedStyle(brief).visibility === 'visible') {
+        card.dataset.dismissed = 'true';
+        dismissed = true;
+      }
+    }
+    if (dismissed) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+  for (const type of ['pointerout', 'focusout']) {
+    gridContainer.addEventListener(type, event => {
+      const card = event.target.closest('.portfolio-wrapper');
+      if (!card?.dataset.dismissed || card.contains(event.relatedTarget)) return;
+      // Moving the mouse away must not reopen a keyboard-focused summary.
+      // Wait until both hover and keyboard focus have left this card.
+      requestAnimationFrame(() => {
+        if (!card.matches(':hover, :focus-within')) delete card.dataset.dismissed;
+      });
+    });
+  }
+
   gridContainer.addEventListener('pointerover', (event) => {
     if (event.pointerType && event.pointerType !== 'mouse') return;
     const target = event.target instanceof Element ? event.target : null;
@@ -1290,10 +1314,16 @@ const initializeApp = () => {
     void loadPortfolioData({ notifyOnFailure: false });
   });
 
-  updateBookmarkButtons();
-  void applyGlobalLikesToButtons();
+  restoreDiscovery();
   void loadPortfolioData();
-  void loadGlobalLikes();
+  const startAccounts = async () => {
+    const service = await connect();
+    if (!service) return;
+    service.onAuthStateChanged(service.auth, handleAccount);
+    void loadGlobalLikes();
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(startAccounts, { timeout: 1500 });
+  else window.setTimeout(startAccounts, 250);
 };
 
 if (document.readyState === 'loading') {

@@ -110,6 +110,7 @@ jobs:
       contents: write
     outputs:
       final_sha: ${{ steps.final_revision.outputs.sha }}
+      no_validations: ${{ steps.enrichment.outputs.no_validations }}
 
     steps:
       - name: Checkout requested revision
@@ -142,6 +143,7 @@ jobs:
         run: pip install -r scripts/requirements.txt
 
       - name: Run hybrid AI pipeline
+        id: enrichment
         timeout-minutes: 25
         env:
           PYTHONUNBUFFERED: "1"
@@ -212,6 +214,16 @@ jobs:
       - name: Record maintained revision
         id: final_revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  report_enrichment:
+    needs: data_maintenance
+    if: needs.data_maintenance.outputs.no_validations == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Flag empty enrichment batch after saving progress
+        run: |
+          echo "::error::No entries validated. Inspect provider and extraction failure counts."
+          exit 1
 
   deploy_push_rules:
     name: Deploy push Firestore rules

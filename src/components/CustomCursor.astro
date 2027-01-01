@@ -178,12 +178,12 @@
     const setMode = (mode: 'default' | 'card' | 'control' | 'like') => {
       if (mode === currentMode) return;
       currentMode = mode;
-      const size = mode === 'card' ? 80 : mode === 'control' ? 48 : mode === 'like' ? 12 : 24;
+      const size = mode === 'card' ? 44 : mode === 'control' ? 48 : mode === 'like' ? 12 : 24;
       cursorMain.style.width = `${size}px`;
       cursorMain.style.height = `${size}px`;
       cursorTextWrapper.style.width = `${size}px`;
       cursorTextWrapper.style.height = `${size}px`;
-      cursorText.textContent = mode === 'card' ? 'OPEN' : '';
+      cursorText.textContent = mode === 'card' ? '↗' : '';
       cursorText.style.opacity = mode === 'card' ? '1' : '0';
       borderLayer.style.background = mode === 'control' ? 'rgba(244,63,94,0.02)' : 'transparent';
       borderLayer.style.boxShadow = mode === 'like'

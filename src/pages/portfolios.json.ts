@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { APIRoute } from 'astro';
-import { sanitizePortfolio } from '../lib/utils.js';
+import { buildDirectory } from '../lib/directory.js';
 
 export const prerender = true;
 
@@ -14,10 +14,7 @@ export const GET: APIRoute = async () => {
     throw new TypeError('Portfolio data must be a JSON array.');
   }
 
-  const portfolios = parsedData
-    .map((portfolio, index) => sanitizePortfolio(portfolio, index))
-    .filter((portfolio): portfolio is NonNullable<typeof portfolio> => portfolio !== null)
-    .map(({ index: _index, ...portfolio }) => portfolio);
+  const portfolios = buildDirectory(parsedData);
 
   return new Response(JSON.stringify(portfolios), {
     headers: {

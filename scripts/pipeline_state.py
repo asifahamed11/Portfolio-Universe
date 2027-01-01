@@ -51,3 +51,32 @@ def mark_failure(
     entry["ai_next_retry_at"] = (
         timestamp.astimezone(timezone.utc) + timedelta(hours=retry_hours)
     ).isoformat()
+
+
+def select_batch(pending: list[dict], size: int) -> list[dict]:
+    """Give retries a share of each run even when new submissions keep arriving."""
+    fresh = [r for r in pending if not r.get('ai_attempts')]
+    retries = sorted(
+        (r for r in pending if r.get('ai_attempts')),
+        key=lambda r: str(r.get('ai_last_attempt_at') or ''),
+    )
+    result = []
+    # Interleave old and fresh records so timeout in a chunk cannot starve retries.
+    for i in range(max(len(fresh), len(retries))):
+        for group in (fresh, retries):
+            if i < len(group):
+                result.append(group[i])
+                if len(result) == size:
+                    return result
+    return result
+
+
+def batch_health(batch: list[dict], completed: int, processed: int) -> dict:
+    attempted = batch[:completed]
+    return {
+        'completed': completed,
+        'validated': processed,
+        'provider_failures': sum(row.get('ai_last_error') == 'provider-output-failed'
+                                 for row in attempted),
+        'needs_attention': bool(batch) and processed == 0,
+    }

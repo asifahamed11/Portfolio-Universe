@@ -1,0 +1,44 @@
+---
+import '../../styles/global.css';
+import records from '../../data/portfolios.json';
+import { buildDirectory } from '../../lib/directory.js';
+import { PAGE_SIZE } from '../../lib/discovery.js';
+
+export function getStaticPaths() {
+  const items = buildDirectory(records);
+  const total = Math.ceil(items.length / PAGE_SIZE);
+  return Array.from({ length: total }, (_, i) => ({
+    params: { page: String(i + 1) },
+    props: { items: items.slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE), total },
+  }));
+}
+const { items, total } = Astro.props;
+const current = Number(Astro.params.page);
+const base = import.meta.env.BASE_URL;
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Portfolio Universe | Directory page {current}</title>
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+  </head>
+  <body class="min-h-screen text-slate-100">
+    <main class="mx-auto max-w-4xl px-5 py-10">
+      <a class="text-cyan-300" href={base}>← Portfolio Universe</a>
+      <h1 class="my-6 text-3xl font-bold">Developer portfolios</h1>
+      <ul class="grid gap-3 sm:grid-cols-2">
+        {items.map(item => <li>
+          <a class="block rounded-2xl bg-white/5 p-4 break-words hover:bg-white/10" href={item.url} rel="noopener noreferrer">
+            <strong>{item.name}</strong><span class="block text-sm text-slate-300">{item.role || new URL(item.url).hostname}</span>
+          </a>
+        </li>)}
+      </ul>
+      <nav aria-label="Directory pages" class="mt-8 flex flex-wrap items-center justify-between gap-3 text-cyan-300">
+        {current > 1 && <a rel="prev" href={base + 'directory/' + (current - 1) + '/'}>← Previous</a>}
+        <span>Page {current} of {total}</span>
+        {current < total && <a rel="next" href={base + 'directory/' + (current + 1) + '/'}>Next →</a>}
+      </nav>
+    </main>
+  </body>
+</html>

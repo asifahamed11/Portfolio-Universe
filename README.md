@@ -10,8 +10,8 @@ The checked-in `src/data/portfolios.json` file is the build-time source of truth
 
 - Search and filter the curated portfolio directory.
 - Sign in with Google or GitHub to save private bookmarks.
-- Submit a portfolio for automated review.
-- Display portfolio view counts and trusted aggregate like counts from Firestore.
+- Submit a portfolio for automated analysis and human approval. Reopen Submit to check its status.
+- Display portfolio view counts and daily public save totals from Firestore.
 - Enrich pending records with validated metadata from Gemini or Groq.
 - Deploy the static Astro build to GitHub Pages.
 
@@ -38,7 +38,7 @@ cd Portfolio-Universe
 npm ci
 ```
 
-Create a local `.env` file:
+Public search, filters and pagination work without Firebase. To enable account features and public save totals, create a local `.env` file.
 
 ```dotenv
 PUBLIC_FIREBASE_API_KEY=your_firebase_web_api_key
@@ -85,7 +85,7 @@ The maintenance commands mutate `src/data/portfolios.json` or Firestore. Review 
 | `npm run process-submissions -- --restore-private` | Restore the ignored private review copy for finalization; `--discard-private` removes that copy when restoration is no longer needed | Local file access |
 | `npm run generate-summaries` | Scrape pending URLs, validate AI metadata, and update successful records atomically | Python dependencies plus `GEMINI_API_KEY` or `GROQ_API_KEY` |
 | `npm run migrate-data -- --prune` | Publish validated metadata, transactionally reconcile legacy counters, and explicitly remove stale portfolio documents | `FIREBASE_SERVICE_ACCOUNT_KEY` and `ALLOW_FIRESTORE_PRUNE=1` |
-| `npm run process-submissions -- --finalize` | Accept AI-confirmed portfolios and reject AI-confirmed non-portfolios | `FIREBASE_SERVICE_ACCOUNT_KEY` |
+| `npm run process-submissions -- --finalize` | Finalize approved, published submissions and record declines | `FIREBASE_SERVICE_ACCOUNT_KEY` |
 | `npm run rebuild-likes` | Rebuild trusted SHA-256-keyed aggregate totals from private user bookmark documents | `FIREBASE_SERVICE_ACCOUNT_KEY` |
 | `npm run sync-data` | Intentionally export Firestore portfolios back to the JSON file | `FIREBASE_SERVICE_ACCOUNT_KEY` and `ALLOW_FIRESTORE_EXPORT=1` |
 | `npm run deploy-rules` | Validate and publish `firestore.rules` through the Firebase Admin SDK | `FIREBASE_SERVICE_ACCOUNT_KEY` with Rules IAM access |
@@ -145,8 +145,24 @@ Never commit Admin SDK credentials or AI provider keys. Firebase web configurati
 | `portfolios/{portfolioKey}` | Public | Signed-in users may increment an existing integer `views` field by exactly one; creates are denied |
 | `users/{userId}` | Document owner | Document owner; bookmark data is schema- and size-limited |
 | `submissions/{userId}` | Denied | The owner may create one exact-schema pending record, retry rejected/duplicate records, or submit again one day after acceptance |
+| `submission_status/{userId}` | Owner get only | Pending status with server time in the same batch as a new submission. Later updates require Admin SDK access |
 
-Admin SDK scripts validate that credentials belong to the `portfolio-universe` project. Signed-in view increments are constrained for integrity, but rules cannot rate-limit an authenticated bot; the counters are ranking signals, not unique-visitor analytics. Global likes are rebuilt by the trusted daily job rather than written by browsers.
+### Operating the directory
+
+The grid shows up to 40 items at a time. The linked static directory exposes the same ordered URLs without JavaScript. Run `python scripts/static-html-check.py dist/index.html` after building to verify every page and link against the public JSON. Curated uses review score (capped at 10), twice the base-2 logarithm of one plus views, and one point each for a summary and a listed stack. Most viewed ranks by signed-in visits. Private saves remain in memory for the active account and sync to Firestore. Public save totals are a daily snapshot.
+
+The homepage and counters require a positive portfolio verdict. Historical entries with no verdict stay in the source for review. Set `listing_paused: true` for a verified listing issue. Remove that flag only after rechecking the destination and preview. Upstream directory imports follow their own automated review path.
+
+### Moderating submissions
+
+1. Release Firestore rules before the matching web build. Run the emulator tests before release. Keep rules and client versions together during a rollback.
+2. Maintenance stores the analysis in the private `submissions/{uid}.reviewRecord`. A positive result leaves the document queued for human review. The separate status document contains only a state and timestamp. Older finalized records have no status until a new submission or a trusted backfill.
+3. An authorized moderator inspects the submitted URL and the completed positive review. In the private queued document set the string `approvedUrl` to the exact normalized `reviewRecord.url` to approve, or `rejectedUrl` to the same value to decline. Remove any conflicting decision field. Rejection takes precedence. Never edit the public data file to approve a submission.
+4. The next maintenance checkpoint checks the decision against the prior review and URL. Unapproved submissions stay private. The job strips internal fields from the public snapshot before committing and finalizes submissions after publication. Reopen Submit to read the updated status.
+
+The AI batch alternates new entries and eligible retries. If an attempted batch validates zero records, standalone execution exits with code 2. Actions saves progress and flags the failed batch in `report_enrichment`. Check the failure summary and provider configuration before another run.
+
+Admin SDK scripts validate that credentials belong to the `portfolio-universe` project. Signed-in view increments are constrained for integrity, but rules cannot rate-limit an authenticated bot; the counters are ranking signals, not unique-visitor analytics. The trusted daily job rebuilds public save totals.
 
 ## Project layout
 

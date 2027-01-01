@@ -934,6 +934,7 @@
   },
   {
     "url": "https://tejafolio.dev",
+    "listing_paused": true,
     "name": "Guna Teja",
     "role": "Other",
     "specialization": "",
@@ -16442,6 +16443,7 @@
   },
   {
     "url": "https://cyrilaguvasu.tech",
+    "listing_paused": true,
     "name": "Not Provided",
     "role": "Full Stack Developer",
     "specialization": "",

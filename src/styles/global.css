@@ -145,3 +145,51 @@ body.modal-open {
     background-position: 200% center;
   }
 }
+
+
+#portfolioGrid { scroll-margin-top: 5.5rem; }
+#portfolioGrid [hidden], #directoryPager[hidden], .modal-open #toast-container { display: none !important; }
+#directoryPager {
+  display: flex; justify-content: center; align-items: center; gap: clamp(.35rem, 2vw, 1rem);
+  margin-top: 2rem; color: #cbd5e1; font-size: .86rem;
+}
+#directoryPager button, .expand-tags {
+  cursor: pointer; min-height: 44px; padding: .55rem 1rem;
+  border: 1px solid #334155; border-radius: 999px; background: #101828; color: #c6e9fe;
+}
+#directoryPager button:disabled { opacity: .45; cursor: default; }
+#directoryPager button:focus-visible, .expand-tags:focus-visible {
+  outline: 2px solid #67e8f9; outline-offset: 2px;
+}
+#directoryPager button:enabled:hover, .expand-tags:hover { border-color: #67e8f9; }
+.expand-tags {
+  position: relative; z-index: 11; display: block; width: fit-content;
+  margin: -.75rem 1.5rem 1rem; font-size: .75rem; padding: .3rem .8rem;
+}
+.tech-pill { overflow-wrap: anywhere; max-width: 100%; }
+.portfolio-wrapper[data-dismissed] .card-tooltip { visibility: hidden; }
+#topNavBar button, .bookmark-btn, #closeLoginBtn, #closeSubmitBtn {
+  min-height: 44px; min-width: 44px;
+}
+#topNavBar .specular-button.hidden { display: none; }
+#toast-container { max-width: calc(100vw - 2rem); }
+@media (max-width: 440px) {
+  #directoryPager { font-size: .75rem; }
+  #directoryPager button { padding-inline: .65rem; }
+  #topNavBar #loginBtn { padding-inline: .65rem; }
+  #topNavBar [data-submit-trigger] { padding-inline: .65rem; }
+  #topNavBar #userProfile { gap: .2rem; }
+  #topNavBar #logoutBtn { margin: 0; }
+  #toast-container { inset-inline: 1rem; }
+}
+
+#portfolioGrid .border-glow-inner {
+  background: #06080d;
+}
+@media (max-width: 400px) {
+  #loginTitle { font-size: 1.35rem; line-height: 1.25; padding-inline: .9rem; }
+  #topNavBar #userAvatar { width: 1.5rem; height: 1.5rem; }
+}
+@media (max-width: 350px) {
+  #topNavBar #userAvatar { display: none; }
+}

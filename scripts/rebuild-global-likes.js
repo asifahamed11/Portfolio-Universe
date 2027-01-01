@@ -1,3 +1,4 @@
+import { isPublishablePortfolio } from './portfolio-publication.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -62,7 +63,7 @@ async function loadPublishedPortfolios() {
 
   return new Map(
     normalized.records
-      .filter((portfolio) => portfolio.is_portfolio !== false)
+      .filter(isPublishablePortfolio)
       .map((portfolio) => [canonicalUrlKey(portfolio.url), portfolio.url]),
   );
 }

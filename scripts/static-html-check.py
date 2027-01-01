@@ -73,6 +73,46 @@ class AuditParser(HTMLParser):
             self.card_title_text += data
 
 
+class DirectoryLinks(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.urls: list[str] = []
+        self.navigation: dict[str, str] = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        link = dict(attrs)
+        href = link.get("href", "")
+        if href.startswith(("https://", "http://")):
+            self.urls.append(href)
+        if link.get("rel") in ("prev", "next"):
+            self.navigation[link["rel"]] = href
+
+
+def check_directory(root: Path, home: str) -> dict:
+    items = json.loads((root / "portfolios.json").read_text(encoding="utf-8"))
+    expected = [item["url"] for item in items]
+    if not expected or len(set(expected)) != len(expected):
+        raise ValueError("Directory is empty or contains duplicate URLs")
+    base = "/Portfolio-Universe/directory/"
+    if f'href="{base}1/"' not in home:
+        raise ValueError("Home page has no static directory link")
+    pages = (len(items) + 39) // 40
+    for page in range(1, pages + 1):
+        path = root / "directory" / str(page) / "index.html"
+        parser = DirectoryLinks()
+        parser.feed(path.read_text(encoding="utf-8"))
+        nav = {}
+        if page > 1:
+            nav["prev"] = f"{base}{page - 1}/"
+        if page < pages:
+            nav["next"] = f"{base}{page + 1}/"
+        if parser.urls != expected[(page - 1) * 40:page * 40] or parser.navigation != nav:
+            raise ValueError(f"Static directory mismatch on page {page}")
+    return {"pages": pages, "unique_urls": len(expected)}
+
+
 def main() -> None:
     source_path = Path(sys.argv[1] if len(sys.argv) > 1 else "dist/index.html")
     source = source_path.read_text(encoding="utf-8")
@@ -95,6 +135,7 @@ def main() -> None:
     ]
 
     results = {
+        "directory": check_directory(source_path.parent, source),
         "duplicate_ids": duplicate_ids,
         "nested_interactives": parser.nested_interactives,
         "close_buttons_without_labels": parser.close_buttons_without_labels,

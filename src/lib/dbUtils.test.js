@@ -11,25 +11,26 @@ import {
   getDoc,
   runTransaction,
   serverTimestamp,
-  setDoc,
+  writeBatch,
   updateDoc,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 
 // Mock dependencies
 vi.mock('./firebase.js', () => ({
-  db: {}
+  app: {}
 }));
 
-vi.mock('firebase/firestore', async (importOriginal) => {
+vi.mock('firebase/firestore/lite', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
+    getFirestore: vi.fn(() => ({})),
     serverTimestamp: vi.fn(() => 'mocked-timestamp'),
     doc: vi.fn(),
     getDoc: vi.fn(),
     increment: vi.fn((value) => ({ increment: value })),
     runTransaction: vi.fn(),
-    setDoc: vi.fn(),
+    writeBatch: vi.fn(),
     updateDoc: vi.fn(),
   };
 });
@@ -57,10 +58,13 @@ describe('view persistence', () => {
 });
 
 describe('submitPortfolio', () => {
+  const setDoc = vi.fn();
+  const commit = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
     doc.mockImplementation((_database, ...segments) => segments.join('/'));
     serverTimestamp.mockReturnValue('mocked-timestamp');
+    writeBatch.mockReturnValue({ set: setDoc, commit });
   });
 
   it('should successfully submit a new portfolio', async () => {
@@ -74,6 +78,10 @@ describe('submitPortfolio', () => {
 
     // Assert
     expect(result).toBe(true);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(setDoc).toHaveBeenCalledWith('submission_status/user123', {
+      status: 'pending', processedAt: 'mocked-timestamp',
+    });
     expect(serverTimestamp).toHaveBeenCalled();
     expect(setDoc).toHaveBeenCalledWith('submissions/user123', {
       uid: mockUid,
@@ -104,6 +112,11 @@ describe('submitPortfolio', () => {
     ).rejects.toThrow('A valid portfolio URL is required.');
   });
 
+  it('never silently truncates a name', async () => {
+    await expect(submitPortfolio('test', 'x'.repeat(101), 'https://example.org')).rejects.toThrow('100');
+    expect(writeBatch).not.toHaveBeenCalled();
+  });
+
   it('should throw an error if submission fails', async () => {
     // Arrange
     const mockUid = 'user123';
@@ -111,7 +124,7 @@ describe('submitPortfolio', () => {
     const mockUrl = 'https://example.com';
     const mockError = new Error('Firestore error');
 
-    setDoc.mockRejectedValue(mockError);
+    commit.mockRejectedValueOnce(mockError);
 
     // Console spy to prevent noise in test output
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

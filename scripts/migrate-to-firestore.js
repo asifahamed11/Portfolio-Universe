@@ -496,6 +496,13 @@ async function migrate() {
   if (PRUNE_STALE) {
     const desiredIdentities = new Set(plans.map((plan) => plan.identity));
     const desiredIds = new Set(plans.map((plan) => plan.targetRef.id));
+    // Holding a legacy listing for review must not delete its historical counter.
+    for (const record of portfolioData.localRecords) {
+      if (record.is_portfolio == null || record.listing_paused) {
+        desiredIdentities.add(canonicalUrlKey(record.url));
+        desiredIds.add(urlToKey(record.url));
+      }
+    }
     const staleDocuments = existingSnapshot.docs.filter((document) => {
       if (desiredIds.has(document.id)) return false;
       try {

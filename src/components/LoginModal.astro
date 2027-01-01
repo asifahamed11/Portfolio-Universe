@@ -23,7 +23,7 @@
     
     <div class="text-center mb-8">
       <h2 id="loginTitle" class="text-3xl font-bold text-white mb-2">Welcome Back</h2>
-      <p id="loginDescription" class="text-gray-400">Sign in to save your favorite portfolios.</p>
+      <p id="loginDescription" role="status" class="text-gray-400">Sign in to save your favorite portfolios.</p>
     </div>
 
     <!-- Login Buttons -->
@@ -46,8 +46,8 @@
       </div>
       
       <p class="text-xs text-gray-400 text-center max-w-[280px] leading-relaxed">
-        By continuing, you agree to our 
-        <a href={`${import.meta.env.BASE_URL}terms/`} class="text-gray-400 hover:text-white underline underline-offset-2 transition-colors">Terms of Service</a> and 
+        By continuing, you agree to our{' '}
+        <a href={`${import.meta.env.BASE_URL}terms/`} class="text-gray-400 hover:text-white underline underline-offset-2 transition-colors">Terms of Service</a>{' and '}
         <a href={`${import.meta.env.BASE_URL}privacy/`} class="text-gray-400 hover:text-white underline underline-offset-2 transition-colors">Privacy Policy</a>.
       </p>
     </div>
@@ -55,8 +55,7 @@
 </div>
 
 <script>
-  import { auth, googleProvider, githubProvider } from '../lib/firebase.js';
-  import { signInWithPopup } from 'firebase/auth';
+  import { currentUser, connect } from '../lib/session.js';
 
   const loginModal = document.getElementById('loginModal') as HTMLElement | null;
   const loginBackdrop = document.getElementById('loginBackdrop') as HTMLElement | null;
@@ -81,6 +80,13 @@
   // Open Modal function is globally available
   (window as any).openLoginModal = () => {
     if (loginModal && loginCard) {
+      const description = document.getElementById('loginDescription');
+      if (description) description.textContent = import.meta.env.PUBLIC_FIREBASE_API_KEY
+        ? 'Sign in to save or submit portfolios.'
+        : 'Sign-in is unavailable in this preview. You can still browse and search.';
+      for (const button of [googleLoginBtn, githubLoginBtn]) {
+        if (button && !import.meta.env.PUBLIC_FIREBASE_API_KEY) button.disabled = true;
+      }
       previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       loginModal.inert = false;
       loginModal.setAttribute('aria-hidden', 'false');
@@ -88,7 +94,7 @@
       loginCard.classList.remove('scale-95');
       loginCard.classList.add('scale-100');
       document.body.classList.add('modal-open');
-      requestAnimationFrame(() => googleLoginBtn?.focus());
+      requestAnimationFrame(() => (googleLoginBtn?.disabled ? closeLoginBtn : googleLoginBtn)?.focus());
     }
   };
 
@@ -107,7 +113,7 @@
       loginCard.classList.remove('scale-100');
       loginCard.classList.add('scale-95');
       releaseBodyLock();
-      const fallback = auth.currentUser
+      const fallback = currentUser()
         ? document.getElementById('logoutBtn')
         : document.getElementById('loginBtn');
       const focusTarget = previouslyFocused?.isConnected
@@ -119,7 +125,7 @@
         focusTarget.focus();
       } else {
         requestAnimationFrame(() => {
-          const delayedFallback = auth.currentUser
+          const delayedFallback = currentUser()
             ? document.getElementById('logoutBtn')
             : document.getElementById('loginBtn');
           if (
@@ -175,6 +181,13 @@
     if (!btn) return;
 
     try {
+      const service = await connect();
+      if (!service) {
+        const description = document.getElementById('loginDescription');
+        if (description) description.textContent = 'Sign-in is unavailable. You can still browse and search.';
+        return;
+      }
+      const { auth, googleProvider, githubProvider, signInWithPopup } = service;
       const provider = providerName === 'Google' ? googleProvider : githubProvider;
       
       // Update button state (optional feedback)
@@ -202,7 +215,8 @@
         return;
       }
       console.error("Login failed:", error);
-      alert(`Login failed: ${error.message || 'Please try again.'}`);
+      const description = document.getElementById('loginDescription');
+      if (description) description.textContent = 'Sign-in failed. Check your connection and allow pop-ups, then retry.';
     }
   };
 

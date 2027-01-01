@@ -32,6 +32,8 @@ from pydantic import (
 )
 
 from pipeline_state import (
+    batch_health,
+    select_batch,
     is_retryable_http_status,
     mark_attempt as record_attempt,
     mark_failure as record_failure,
@@ -546,14 +548,11 @@ async def main() -> int:
             and retry_is_due(portfolio, now)
         )
     ]
-    pending.sort(
-        key=lambda portfolio: (
-            portfolio.get("ai_attempts", 0)
-            if isinstance(portfolio.get("ai_attempts", 0), int)
-            else 0
-        )
-    )
-    batch = pending[:BATCH_SIZE]
+    batch = select_batch(pending, BATCH_SIZE)
+    overdue = sum(int(row.get('ai_attempts') or 0) >= MAX_PORTFOLIO_ATTEMPTS
+                  for row in pending if isinstance(row.get('ai_attempts'), int))
+    if overdue:
+        print(f"::warning::{overdue} eligible records need retry review.")
     if not batch:
         print("No pending portfolios are currently eligible for processing.")
         return 0
@@ -615,8 +614,17 @@ async def main() -> int:
         write_json_atomic(DATA_FILE, portfolios)
         print(f"Checkpointed {completed}/{len(batch)} attempted records.")
 
-    if processed == 0:
-        print("WARNING: The batch produced no validated records; failures were deferred.")
+    health = batch_health(batch, completed, processed)
+    print(json.dumps(health))
+    if health['needs_attention']:
+        print("::warning::No records validated. Check provider availability and extraction errors.")
+        # Finish safe checkpointing before reporting the failed job in Actions.
+        output_path = os.getenv("GITHUB_OUTPUT")
+        if output_path:
+            with open(output_path, "a", encoding="utf-8") as output:
+                output.write("no_validations=true\n")
+        else:
+            return 2
 
     print(
         f"Saved {processed}/{completed} validated attempted records to {DATA_FILE}. "

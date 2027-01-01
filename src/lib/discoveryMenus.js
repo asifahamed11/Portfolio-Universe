@@ -235,6 +235,16 @@ export const enhanceDiscoveryMenus = (root = document) => {
       createOptionButton(option, index, panel.id || `${select.id}-menu`)
     );
     optionsContainer.replaceChildren(...options);
+    if (select.id === 'roleFilterSelect') {
+      const hint = panel.querySelector('.discovery-menu__header small');
+      const refreshHint = () => {
+        if (!hint) return;
+        const remaining = optionsContainer.scrollHeight - optionsContainer.clientHeight - optionsContainer.scrollTop;
+        hint.textContent = remaining > 2 ? 'More ↓' : optionsContainer.scrollTop > 2 ? 'More ↑' : 'Role';
+      };
+      optionsContainer.addEventListener('scroll', refreshHint, { passive: true });
+      if ('ResizeObserver' in window) new ResizeObserver(refreshHint).observe(optionsContainer);
+    }
 
     const control = {
       menu,

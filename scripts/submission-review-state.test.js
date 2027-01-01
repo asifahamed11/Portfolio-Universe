@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  applyModeratorDecision,
+  approvedReview,
   buildPublicPortfolioSnapshot,
   markPrivateSubmissionRecord,
   PRIVATE_REVIEW_MARKER,
@@ -51,6 +53,12 @@ describe('private submission review snapshots', () => {
       ai_processed: true,
     }, 'accepted-user');
 
+    const submission = { url: accepted.url, reviewRecord: toPrivateReviewRecord(accepted) };
+    expect(buildPublicPortfolioSnapshot([accepted])).toEqual([]);
+    applyModeratorDecision(accepted, { ...submission, approvedUrl: 'https://other.example' });
+    expect(approvedReview(accepted)).toBe(false);
+    applyModeratorDecision(accepted, { ...submission, approvedUrl: accepted.url });
+    expect(approvedReview(accepted)).toBe(true);
     const [snapshot] = buildPublicPortfolioSnapshot([accepted]);
     expect(snapshot).toEqual({
       url: 'https://accepted.example',
@@ -59,6 +67,17 @@ describe('private submission review snapshots', () => {
       ai_processed: true,
     });
     expect(snapshot).not.toHaveProperty(PRIVATE_REVIEW_MARKER);
+  });
+
+  it('requires a prior positive review, exact URL and a moderator decision', () => {
+    const url = 'https://manual.example';
+    const record = markPrivateSubmissionRecord({ url, is_portfolio: true, ai_processed: true }, 'id');
+    applyModeratorDecision(record, { url, approvedUrl: url });
+    expect(approvedReview(record)).toBe(false);
+    const reviewRecord = toPrivateReviewRecord(record);
+    applyModeratorDecision(record, { url, reviewRecord, approvedUrl: url, rejectedUrl: url });
+    expect(record.is_portfolio).toBe(false);
+    expect(buildPublicPortfolioSnapshot([record])).toEqual([]);
   });
 
   it('persists review state without leaking the internal submission id', () => {

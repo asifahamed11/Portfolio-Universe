@@ -5,7 +5,7 @@ import {
 } from './portfolio-publication.js';
 
 describe('public portfolio selection', () => {
-  it('excludes explicit review/rejection records and keeps historical records', () => {
+  it('excludes explicit review/rejection records and holds historical records without verdicts', () => {
     const historical = { url: 'https://historical.example' };
     const accepted = { url: 'https://accepted.example', is_portfolio: true };
     const privateReview = { url: 'https://queued.example', is_portfolio: false };
@@ -14,7 +14,7 @@ describe('public portfolio selection', () => {
       historical,
       accepted,
       privateReview,
-    ])).toEqual([historical, accepted]);
+    ])).toEqual([accepted]);
     expect(isPublishablePortfolio(privateReview)).toBe(false);
   });
 
@@ -27,6 +27,7 @@ describe('public portfolio selection', () => {
     expect(isPublishablePortfolio({
       url: 'https://accepted.example',
       __private_submission_review_id: 'accepted-id',
+      __private_approved_url: 'https://accepted.example',
       ai_processed: true,
       is_portfolio: true,
     })).toBe(true);
