@@ -1,5 +1,5 @@
 ---
-import './BorderGlow.css';
+import BorderGlow from './react-bits/BorderGlow.jsx';
 import { createMshotsScreenshotUrl } from '../lib/previewRecovery.js';
 
 interface Props {
@@ -46,93 +46,85 @@ for (const character of url) {
 const summaryId = `portfolio-summary-${(summaryHash >>> 0).toString(36)}`;
 ---
 
-<div class="portfolio-card-wrapper group relative flex h-full flex-col transform-gpu z-10 transition-transform duration-500 ease-out hover:-translate-y-1.5 focus-within:-translate-y-1.5 active:scale-[0.98] active:translate-y-0 [backface-visibility:hidden]">
-  <div
-    class="border-glow-card h-full w-full"
-    data-glow="dynamic"
-    style="--card-bg:#120F17;--edge-sensitivity:40;--border-radius:28px;--glow-padding:55px;--cone-spread:45;--fill-opacity:.5;--glow-color:hsl(315deg 100% 65% / 100%);--glow-color-60:hsl(315deg 100% 65% / 72%);--glow-color-50:hsl(315deg 100% 65% / 60%);--glow-color-40:hsl(315deg 100% 65% / 48%);--glow-color-30:hsl(315deg 100% 65% / 36%);--glow-color-20:hsl(315deg 100% 65% / 24%);--glow-color-10:hsl(315deg 100% 65% / 12%);--gradient-one:radial-gradient(at 80% 55%,#FF3366 0px,transparent 50%);--gradient-two:radial-gradient(at 69% 34%,#7C3AED 0px,transparent 50%);--gradient-three:radial-gradient(at 8% 6%,#06B6D4 0px,transparent 50%);--gradient-four:radial-gradient(at 41% 38%,#FF3366 0px,transparent 50%);--gradient-five:radial-gradient(at 86% 85%,#7C3AED 0px,transparent 50%);--gradient-six:radial-gradient(at 82% 18%,#06B6D4 0px,transparent 50%);--gradient-seven:radial-gradient(at 51% 4%,#7C3AED 0px,transparent 50%);--gradient-base:linear-gradient(#FF3366 0 100%);"
+<div class="portfolio-card-wrapper group relative flex h-full flex-col transform-gpu z-10 transition-transform duration-200 ease-out hover:-translate-y-1 focus-within:-translate-y-1 active:scale-[0.98] active:translate-y-0 [backface-visibility:hidden]">
+  <BorderGlow
+    className="h-full w-full min-w-0"
+    backgroundColor="#0b1220"
+    borderRadius={22}
+    edgeSensitivity={32}
+    glowColor="190 92 72"
+    glowRadius={20}
+    glowIntensity={0.68}
+    coneSpread={24}
+    fillOpacity={0.24}
+    colors={['#67e8f9', '#a5b4fc', '#99f6e4']}
   >
-    <span class="edge-light" aria-hidden="true"></span>
-    <div class="border-glow-inner">
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="portfolio-link group/card relative flex h-full flex-col rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050505]"
-        aria-label={`Open ${displayName}'s portfolio`}
-        aria-describedby={summary ? summaryId : undefined}
-      >
-        <span id={summaryId} class="sr-summary sr-only">{summary}</span>
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="portfolio-link group/card relative flex flex-col rounded-[15px] outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+      aria-label={`Open ${displayName}'s portfolio`}
+      aria-describedby={summary ? summaryId : undefined}
+    >
+      <span id={summaryId} class="sr-summary sr-only">{summary}</span>
 
-        <div class="relative aspect-[16/10] w-full overflow-hidden rounded-t-[28px] bg-black [transform:translateZ(0)]">
-          <img
-            src={screenshotUrl}
-            alt={`Screenshot of ${displayName}'s portfolio`}
-            loading="lazy" width="600" height="375" decoding="async"
-            class="portfolio-image w-full h-full object-cover object-top opacity-75 grayscale-[30%] group-hover:grayscale-0 group-focus-within:grayscale-0 group-hover:opacity-100 group-focus-within:opacity-100 group-hover:scale-[1.04] group-focus-within:scale-[1.04] transition-all duration-700 ease-out transform-gpu [backface-visibility:hidden]"
-          />
+      <div class="relative aspect-video w-full overflow-hidden rounded-[15px] bg-black [transform:translateZ(0)]">
+        <img
+          src={screenshotUrl}
+          alt={`Screenshot of ${displayName}'s portfolio`}
+          loading="lazy" width="600" height="375" decoding="async"
+          class="portfolio-image w-full h-full object-cover object-top opacity-95 group-hover:opacity-100 group-focus-within:opacity-100 group-hover:scale-[1.025] group-focus-within:scale-[1.025] transition-[opacity,scale] duration-300 ease-out"
+        />
 
-          <div class="absolute inset-0 z-20 w-[150%] -translate-x-[150%] skew-x-[-25deg] bg-gradient-to-r from-transparent via-white/[0.12] to-transparent group-hover:translate-x-[100%] group-focus-within:translate-x-[100%] transition-transform duration-1000 ease-in-out pointer-events-none" aria-hidden="true"></div>
-          <div class="absolute inset-0 z-10 pointer-events-none ring-1 ring-inset ring-white/[0.08] rounded-t-[28px]" aria-hidden="true"></div>
-          <div class="absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-transparent via-transparent to-black/70 opacity-90 pointer-events-none transition-opacity duration-500 group-hover:opacity-60 group-focus-within:opacity-60" aria-hidden="true"></div>
-          <div class="absolute inset-0 z-10 bg-gradient-to-t from-[#0B0F19] via-[#0B0F19]/40 to-transparent opacity-95 pointer-events-none" aria-hidden="true"></div>
+        <div class="absolute inset-0 pointer-events-none ring-1 ring-inset ring-white/10 rounded-[15px]" aria-hidden="true"></div>
+      </div>
 
-          {available_for_hire && (
-            <div class="hire-badge-container absolute top-4 left-4 z-20 flex flex-wrap gap-2 pointer-events-none">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 backdrop-blur-xl border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest shadow-xl">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse"></span>
-                Hire Me
-              </span>
-            </div>
-          )}
+      <div class="px-3 pt-4">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="portfolio-name text-[1.24rem] font-bold leading-tight text-slate-50 tracking-tight min-w-0 [overflow-wrap:anywhere] group-hover:text-cyan-200 group-focus-within:text-cyan-200 transition-colors duration-200">
+            {displayName}
+          </h3>
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400 group-hover:text-cyan-200 group-focus-within:text-cyan-200 transition-colors duration-200 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
         </div>
 
-        <div class="relative z-10 p-6 flex flex-col flex-grow rounded-b-[28px] bg-gradient-to-b from-[#0B0F19] to-[#06080D]">
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2 overflow-hidden pr-2">
-              <h3 class="portfolio-name text-[1.1rem] font-extrabold text-white/95 tracking-tight line-clamp-1 group-hover:text-transparent group-focus-within:text-transparent group-hover:bg-clip-text group-focus-within:bg-clip-text group-hover:bg-gradient-to-r group-focus-within:bg-gradient-to-r group-hover:from-blue-400 group-focus-within:from-blue-400 group-hover:to-cyan-300 group-focus-within:to-cyan-300 transition-all duration-300">
-                {displayName}
-              </h3>
-              <div class="flex items-center gap-1.5 text-gray-400 group-hover:text-gray-300 group-focus-within:text-gray-300 transition-colors shrink-0" title={`${safeViews} signed-in visits · updated daily`}>
-                <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                <span class="view-count text-xs font-semibold tracking-wide">{safeViews}</span>
-              </div>
-            </div>
-            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-white/0 group-hover:text-cyan-400 group-focus-within:text-cyan-400 transition-all transform -translate-x-2 translate-y-2 group-hover:translate-x-0 group-focus-within:translate-x-0 group-hover:translate-y-0 group-focus-within:translate-y-0 duration-300 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-          </div>
-
-          {!role && <span class="mt-1 text-xs text-gray-400">{domainFallback}</span>}
-          {role && (
-            <div class="role-badge inline-flex items-center gap-2 px-2.5 py-1 mt-1 rounded-md bg-white/[0.03] border border-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-sm w-fit group-hover:bg-white/[0.06] group-focus-within:bg-white/[0.06] group-hover:border-white/[0.1] group-focus-within:border-white/[0.1] transition-all duration-300">
-              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-cyan-400 drop-shadow-[0_0_5px_rgba(34,211,238,0.5)]"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-              <span class="role-text text-[12px] font-medium text-gray-300 group-hover:text-white group-focus-within:text-white transition-colors duration-300">{role}</span>
-            </div>
-          )}
-
-          {summary && (
-            <p class="mobile-summary mt-3 text-[13px] leading-relaxed text-gray-400 line-clamp-2 lg:hidden">{summary}</p>
-          )}
-
-          <div class="flex-grow"></div>
-
-          {!safeTechStack.length && <span class="mt-4 text-xs text-gray-400">Stack not listed</span>}
-          {safeTechStack.length > 0 && (
-            <div class="tech-stack flex flex-wrap gap-2 mt-6">
-              {safeTechStack.slice(0, 3).map(tech => (
-                <span class="tech-pill px-3 py-1.5 rounded-full bg-blue-500/[0.06] text-blue-200/80 text-[10px] font-bold tracking-widest uppercase border border-blue-500/20 shadow-sm transition-colors duration-300 group-hover:border-blue-500/40 group-focus-within:border-blue-500/40 group-hover:bg-blue-500/[0.12] group-focus-within:bg-blue-500/[0.12] group-hover:text-blue-100 group-focus-within:text-blue-100">{tech}</span>
-              ))}
-            </div>
-          )}
+        <div class="role-badge mt-1.5 flex items-center gap-2 text-[.9rem] text-sky-200">
+          <span class="role-text [overflow-wrap:anywhere]">{role || domainFallback}</span>
         </div>
-      </a>
+        {summary && (
+          <p class="mobile-summary [overflow-wrap:anywhere] mt-2 text-[.875rem] leading-relaxed text-slate-300 line-clamp-2 lg:hidden">{summary}</p>
+        )}
+      </div>
+    </a>
+
+    <div class="mx-3 mt-3 mb-2 flex items-center gap-2 min-h-11">
+      <div class="tech-stack min-w-0 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+        {safeTechStack.length ? safeTechStack.slice(0, 3).map(tech => (
+          <span class="tech-pill px-2.5 py-1.5 rounded-lg bg-white/[.055] text-slate-200 text-[.68rem] font-semibold uppercase tracking-wide border border-white/[.075]">{tech}</span>
+        )) : 'Stack not listed'}
+      </div>
       {safeTechStack.length > 3 && (
         <button type="button" class="expand-tags" aria-expanded="false"
           aria-label={`Show all technologies for ${displayName}`}>+{safeTechStack.length - 3} more</button>
       )}
+    </div>
 
+    <div class="flex items-center justify-between gap-3 mx-3 pt-1 mt-auto border-t border-white/10">
+      {available_for_hire && (
+        <div class="hire-badge-container mr-auto">
+          <span class="inline-flex items-center gap-1.5 text-emerald-300 text-xs font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
+            Open to work
+          </span>
+        </div>
+      )}
+      <div class="flex items-center gap-1.5 text-slate-400 group-hover:text-gray-300 group-focus-within:text-gray-300 transition-colors shrink-0" title={`${safeViews} signed-in visits · updated daily`}>
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="view-count text-xs font-semibold tracking-wide">{safeViews}</span>
+      </div>
       <button
         type="button"
-        class="bookmark-btn absolute top-4 right-4 z-30 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/[0.1] text-white/70 hover:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/40 hover:shadow-[0_0_20px_rgba(244,63,94,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-90 transition-[transform,color,background-color,border-color,box-shadow] duration-150 group/btn"
+        class="bookmark-btn flex items-center justify-center gap-1.5 px-2 rounded-xl border border-transparent text-slate-300 hover:text-rose-300 hover:bg-rose-500/10 focus-visible:outline-2 focus-visible:outline-rose-300 active:scale-95 transition-[color,background-color,scale] duration-150 group/btn"
         data-url={url}
         aria-label={`Save ${displayName}'s portfolio. Daily save total pending.`}
         aria-pressed="false"
@@ -141,7 +133,7 @@ const summaryId = `portfolio-summary-${(summaryHash >>> 0).toString(36)}`;
         <span class="text-xs font-bold tracking-wide like-count">–</span>
       </button>
     </div>
-  </div>
+  </BorderGlow>
 
   <div class="card-tooltip pointer-events-none absolute left-1/2 bottom-full z-[60] mb-3 hidden w-[min(21rem,calc(100vw-1.5rem))] flex-col items-start lg:flex" data-placement="top" hidden={!summary} aria-hidden="true">
     <div class="summary-brief relative w-full origin-bottom translate-y-2 scale-[0.97] overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#09111f]/95 p-4 opacity-0 shadow-[0_20px_55px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:scale-100 group-focus-within:opacity-100">
@@ -158,7 +150,7 @@ const summaryId = `portfolio-summary-${(summaryHash >>> 0).toString(36)}`;
         </div>
         <span class="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[9px] font-semibold uppercase tracking-widest text-slate-400">Summary</span>
       </div>
-      <p class="tooltip-summary line-clamp-4 text-[13px] font-medium leading-[1.55] text-slate-200">{summary}</p>
+      <p class="tooltip-summary [overflow-wrap:anywhere] line-clamp-4 text-[13px] font-medium leading-[1.55] text-slate-200">{summary}</p>
       <span class="summary-brief__caret" aria-hidden="true"></span>
     </div>
   </div>

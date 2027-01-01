@@ -153,7 +153,7 @@ body.modal-open {
   display: flex; justify-content: center; align-items: center; gap: clamp(.35rem, 2vw, 1rem);
   margin-top: 2rem; color: #cbd5e1; font-size: .86rem;
 }
-#directoryPager button, .expand-tags {
+#directoryPager button {
   cursor: pointer; min-height: 44px; padding: .55rem 1rem;
   border: 1px solid #334155; border-radius: 999px; background: #101828; color: #c6e9fe;
 }
@@ -161,11 +161,17 @@ body.modal-open {
 #directoryPager button:focus-visible, .expand-tags:focus-visible {
   outline: 2px solid #67e8f9; outline-offset: 2px;
 }
-#directoryPager button:enabled:hover, .expand-tags:hover { border-color: #67e8f9; }
+#directoryPager button:enabled:hover { border-color: #67e8f9; }
 .expand-tags {
-  position: relative; z-index: 11; display: block; width: fit-content;
-  margin: -.75rem 1.5rem 1rem; font-size: .75rem; padding: .3rem .8rem;
+  min-height: 44px;
+  min-width: 44px;
+  flex: none;
+  cursor: pointer;
+  color: #a5e7fa;
+  font-size: .78rem;
+  font-weight: 600;
 }
+.expand-tags:hover { color: white; }
 .tech-pill { overflow-wrap: anywhere; max-width: 100%; }
 .portfolio-wrapper[data-dismissed] .card-tooltip { visibility: hidden; }
 #topNavBar button, .bookmark-btn, #closeLoginBtn, #closeSubmitBtn {
@@ -184,7 +190,16 @@ body.modal-open {
 }
 
 #portfolioGrid .border-glow-inner {
-  background: #06080d;
+  min-width: 0;
+  overflow: visible;
+  padding: .5rem;
+  border-radius: inherit;
+}
+#portfolioGrid .border-glow-inner > astro-static-slot {
+  display: contents;
+}
+#portfolioGrid .portfolio-wrapper {
+  min-width: 0;
 }
 @media (max-width: 400px) {
   #loginTitle { font-size: 1.35rem; line-height: 1.25; padding-inline: .9rem; }

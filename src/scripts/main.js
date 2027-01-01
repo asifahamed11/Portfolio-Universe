@@ -784,7 +784,7 @@ const initializeApp = () => {
   if (!reducedMotion.matches) {
     gridContainer.addEventListener('pointermove', (event) => {
       const target = event.target instanceof Element ? event.target : null;
-      const card = target?.closest('.border-glow-card[data-glow="dynamic"]');
+      const card = target?.closest('.border-glow-card');
       if (!(card instanceof HTMLElement)) return;
 
       const rect = card.getBoundingClientRect();
